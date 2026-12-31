@@ -1,0 +1,125 @@
+// apps/api/src/modules/recon/dto/recon.dto.ts —— W4 差异比对契约（Zod，接口唯一事实源）
+// 口径见 docs/W4差异比对设计方案.md §6（接口契约）、§7（代码落点）；改后 `npm run sdk:gen`。
+import { z } from "zod";
+import type { DiffStatus, ReconRunStatus } from "@wl/shared";
+import type { RuleConfigByCode } from "../rules/rule-registry.js";
+import type { RuleCode, RuleType } from "../recon-types.js";
+import type { RuleStat } from "../recon-summary.js";
+
+const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+export const RECON_RULE_CODES = ["R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07", "R-08"] as const;
+const DIFF_STATUSES = ["OPEN", "ACCEPTED", "DISPUTED", "RESOLVED"] as const;
+
+const ReconPeriodDto = z.string().trim().regex(PERIOD_PATTERN, "账期格式须为 YYYY-MM");
+const ReconRuleCodeDto = z.enum(RECON_RULE_CODES);
+const ReconDiffStatusDto = z.enum(DIFF_STATUSES);
+
+/** POST /v1/recon/runs */
+export const ReconRunCreateDto = z.object({
+  supplierId: z.uuid(),
+  period: ReconPeriodDto,
+});
+export type ReconRunCreateDto = z.infer<typeof ReconRunCreateDto>;
+
+export const ReconRunIdDto = z.object({ runId: z.uuid() });
+export type ReconRunIdDto = z.infer<typeof ReconRunIdDto>;
+
+/** GET /v1/recon/diffs（query 一律字符串，分页数字用 coerce） */
+export const ReconDiffQueryDto = z.object({
+  supplierId: z.uuid(),
+  period: ReconPeriodDto,
+  runId: z.uuid().optional(),
+  status: ReconDiffStatusDto.optional(),
+  ruleCode: ReconRuleCodeDto.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(200).default(50),
+});
+export type ReconDiffQueryDto = z.infer<typeof ReconDiffQueryDto>;
+
+/** GET /v1/recon/summary */
+export const ReconSummaryQueryDto = z.object({
+  supplierId: z.uuid(),
+  period: ReconPeriodDto,
+});
+export type ReconSummaryQueryDto = z.infer<typeof ReconSummaryQueryDto>;
+
+/** PATCH /v1/recon/rules/:code —— code 由服务层校验（非法 → 422 RULE_CODE_INVALID） */
+export const ReconRuleCodeParamDto = z.object({ code: z.string().trim().min(1).max(16) });
+export type ReconRuleCodeParamDto = z.infer<typeof ReconRuleCodeParamDto>;
+
+/** PATCH /v1/recon/rules/:code —— config 为覆盖片段，按规则 schema 与默认值合并校验 */
+export const ReconRulePatchDto = z
+  .strictObject({
+    enabled: z.boolean().optional(),
+    config: z.record(z.string(), z.unknown()).optional(),
+  })
+  .refine((d) => d.enabled !== undefined || d.config !== undefined, { error: "至少提供 enabled 或 config" });
+export type ReconRulePatchDto = z.infer<typeof ReconRulePatchDto>;
+
+export interface ReconRunSummary {
+  runId: string;
+  supplierId: string;
+  period: string;
+  status: ReconRunStatus;
+  timesheetCount: number;
+  attendanceCount: number;
+  diffCount: number;
+  declaredTotalCents: number;
+  attendanceBaseTotalCents: number;
+  deltaNetCents: number;
+  byRule: RuleStat[];
+  createdBy: string;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+/** 与 12 列导出（§8.1）一一对应；detail 中缺失的字段以 null 返回（导出/PDF 渲染为空）。 */
+export interface ReconDiffRow {
+  diffId: string;
+  ruleCode: RuleCode;
+  ruleName: string;
+  supplierName: string;
+  period: string;
+  workerMasked: string;
+  idLast4: string;
+  workDate: string;
+  declaredHalfSteps: number | null;
+  attendanceHalfSteps: number | null;
+  declaredAmountCents: number | null;
+  amountDeltaCents: number;
+  status: DiffStatus;
+  detail: Record<string, unknown>;
+}
+
+export interface ReconDiffList {
+  runId: string;
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ReconDiffRow[];
+}
+
+export interface ReconSummary {
+  runId: string;
+  supplierId: string;
+  period: string;
+  declaredTotalCents: number;
+  attendanceBaseTotalCents: number;
+  deltaNetCents: number;
+  diffCount: number;
+  byRule: RuleStat[];
+  balanced: boolean;
+}
+
+export interface ReconRuleView {
+  code: RuleCode;
+  name: string;
+  type: RuleType;
+  enabled: boolean;
+  config: RuleConfigByCode[RuleCode];
+  defaults: RuleConfigByCode[RuleCode];
+}
+
+export interface ReconRuleList {
+  rules: ReconRuleView[];
+}

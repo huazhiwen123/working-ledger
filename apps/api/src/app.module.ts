@@ -9,10 +9,11 @@ import { PrismaService } from "./common/prisma.service.js";
 import { RbacGuard } from "./common/rbac.guard.js";
 import { HealthController } from "./health.controller.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
+import { ReconModule } from "./modules/recon/recon.module.js";
 import { TimesheetModule } from "./modules/timesheet/timesheet.module.js";
 
 @Module({
-  imports: [AuthModule, TimesheetModule],
+  imports: [AuthModule, TimesheetModule, ReconModule],
   controllers: [HealthController],
   providers: [
     PrismaService,
