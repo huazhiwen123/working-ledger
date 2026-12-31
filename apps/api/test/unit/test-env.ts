@@ -17,6 +17,7 @@ export function installTestEnv(): void {
     AUTH_DIRECTORY: "memory",
     AUTH_DEV_LOGIN: "true",
     SESSION_STORE: "memory",
+    RATE_LIMIT_STORE: "memory",
     LOGIN_RATE_LIMIT_PER_MIN: "20",
   });
 }

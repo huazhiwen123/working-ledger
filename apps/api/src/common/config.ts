@@ -28,6 +28,8 @@ const Env = z.object({
   SESSION_STORE: z.enum(["db", "memory"]).default("db"),
   // L6 登录限流：每 IP 每路由 60 秒内最大请求数（/v1/auth/session 与 /v1/auth/wechat）
   LOGIN_RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().default(20),
+  // L6 登录限流存储：redis（多副本共享滑动窗口，prod 唯一允许）| memory（仅本地单测）
+  RATE_LIMIT_STORE: z.enum(["redis", "memory"]).default("redis"),
 });
 
 export type AppConfig = z.infer<typeof Env>;
@@ -41,6 +43,7 @@ function assertProdRules(cfg: AppConfig): void {
   if (cfg.AUTH_DIRECTORY !== "db") throw new Error("CONFIG_INVALID: prod 环境 AUTH_DIRECTORY 必须为 db");
   if (cfg.AUTH_DEV_LOGIN) throw new Error("CONFIG_INVALID: prod 环境禁止开启 AUTH_DEV_LOGIN");
   if (cfg.SESSION_STORE !== "db") throw new Error("CONFIG_INVALID: prod 环境 SESSION_STORE 必须为 db");
+  if (cfg.RATE_LIMIT_STORE !== "redis") throw new Error("CONFIG_INVALID: prod 环境 RATE_LIMIT_STORE 必须为 redis");
 }
 
 export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {

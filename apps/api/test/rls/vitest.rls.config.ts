@@ -24,6 +24,7 @@ export default defineConfig({
       DATABASE_URL: TEST_DB_URL,
       DATABASE_URL_BUSINESS: TEST_DB_URL,
       REDIS_URL: "redis://127.0.0.1:6379",
+      RATE_LIMIT_STORE: "memory",
       S3_ENDPOINT: "http://127.0.0.1:8333",
       S3_BUCKET_PRIVATE: "wl-private",
       JWT_SECRET: "rls-test-jwt-secret-0123456789abcdef",

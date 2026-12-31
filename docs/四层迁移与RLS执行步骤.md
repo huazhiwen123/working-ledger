@@ -232,4 +232,4 @@ run wl-node:24 env \
 | L5 报 `AUDIT_FN_INCOMPLETE` / `AUDIT_FN_GRANT_*` | `audit_chain_verify` owner 不是 postgres、缺 search_path 或授权错 | 以 `postgres` 重跑 `05-security.sql` |
 | L6 报 `SESSION_FN_INCOMPLETE` / `SESSION_FN_GRANT_*` | 会话函数 owner/search_path/授权不符 | 以 `postgres` 重跑 `06-session.sql` |
 | 会话报 `function session_bind(uuid,uuid,integer) does not exist` 或 `permission denied for table app_session` | 已有数据卷未执行 06；或 L1 迁移 `20261231180000_app_session` 未应用 | 先让 api 入口跑 L1 迁移，再按第 4 节手工执行 06 |
-| 登录报 429 `RATE_LIMITED` | 同一 IP 60 秒内登录请求超过 `LOGIN_RATE_LIMIT_PER_MIN`（默认 20） | 等待窗口滑过；按需调整该环境变量（测试可设小值验证） |
+| 登录报 429 `RATE_LIMITED` | 同一 IP 60 秒内登录请求超过 `LOGIN_RATE_LIMIT_PER_MIN`（默认 20）；窗口存 Redis（`RATE_LIMIT_STORE=redis`，key `wl:rl:<ip>:<路由>`） | 等待窗口滑过；按需调整该环境变量（测试可设小值验证）；可用 `redis-cli --scan --pattern 'wl:rl:*'` 查看或清理 |

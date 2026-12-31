@@ -4,7 +4,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { AuditInterceptor } from "./common/audit.interceptor.js";
 import { AuthMiddleware } from "./common/auth.middleware.js";
 import { AppExceptionFilter } from "./common/exception.filter.js";
-import { LoginRateLimitMiddleware } from "./common/login-rate-limit.js";
+import { LoginRateLimitMiddleware, RATE_LIMIT_STORE, createRateLimitStore } from "./common/login-rate-limit.js";
 import { PrismaService } from "./common/prisma.service.js";
 import { RbacGuard } from "./common/rbac.guard.js";
 import { HealthController } from "./health.controller.js";
@@ -16,6 +16,12 @@ import { TimesheetModule } from "./modules/timesheet/timesheet.module.js";
   controllers: [HealthController],
   providers: [
     PrismaService,
+    {
+      provide: RATE_LIMIT_STORE,
+      // 默认 Redis（多副本共享窗口）；仅本地单测用 RATE_LIMIT_STORE=memory。
+      // 这里不调 loadConfig（契约导出脚本无完整 env）；prod 校验由 main.ts 启动时 loadConfig 兜底。
+      useFactory: () => createRateLimitStore(process.env),
+    },
     { provide: APP_FILTER, useClass: AppExceptionFilter },
     { provide: APP_GUARD, useClass: RbacGuard },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
