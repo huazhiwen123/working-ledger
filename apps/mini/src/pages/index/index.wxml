@@ -1,0 +1,7 @@
+<!-- apps/mini/src/pages/index/index.wxml —— 首页占位 -->
+<view class="home">
+  <view class="title">真工明账</view>
+  <view class="subtitle">已登录，首页待 W11 补齐</view>
+  <button class="logout-btn" bindtap="onLogout">退出登录</button>
+  <view wx:if="{{message}}" class="message">{{message}}</view>
+</view>

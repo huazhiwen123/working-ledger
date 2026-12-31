@@ -101,23 +101,6 @@ function item2() {
   return { pass: missing.length === 0, missing, found: [...cert, ...fee] };
 }
 
-function pluginRowsFilled() {
-  const md = readText("docs/w0-evidence/03-uni-app许可与插件核查.md");
-  const idx = md.indexOf("## 插件清单");
-  if (idx < 0) return 0;
-  const section = md.slice(idx).split("\n").slice(1);
-  let rows = 0;
-  for (const line of section) {
-    if (line.startsWith("## ")) break;
-    const t = line.trim();
-    if (!t.startsWith("|")) continue;
-    if (t.includes("---") || t.includes("插件/组件")) continue;
-    if (t.includes("待填")) continue;
-    rows++;
-  }
-  return rows;
-}
-
 function item3() {
   const missing = [];
   let miniPkg = {};
@@ -127,13 +110,18 @@ function item3() {
     miniPkg = {};
   }
   const deps = { ...(miniPkg.dependencies || {}), ...(miniPkg.devDependencies || {}) };
-  if (!deps["@dcloudio/uni-app"]) missing.push("apps/mini/package.json 未锁定 @dcloudio/uni-app 依赖");
+  if (Object.keys(deps).length > 0) {
+    missing.push(`apps/mini/package.json 应保持零第三方依赖（原生小程序），当前仍有：${Object.keys(deps).join(", ")}`);
+  }
   const notices = readText("THIRD_PARTY_NOTICES.md");
-  if (!notices.includes("@dcloudio/uni-app")) missing.push("THIRD_PARTY_NOTICES.md 未含 @dcloudio/uni-app（引入后需重跑 npm run notices:gen）");
-  const legal = filesWithPrefix("03-legal-confirm-");
-  if (!legal.length) missing.push(`缺 ${ATT}/03-legal-confirm-*（法务对许可/Runtime 闭源/仅 DCloud 官方打包的书面确认）`);
-  if (pluginRowsFilled() === 0) missing.push("03-uni-app许可与插件核查.md 的插件清单表仍为空（待填）");
-  return { pass: missing.length === 0, missing, found: legal };
+  if (!notices) missing.push("THIRD_PARTY_NOTICES.md 不存在（需运行 npm run notices:gen）");
+  if (notices.includes("@dcloudio/uni-app")) {
+    missing.push("THIRD_PARTY_NOTICES.md 仍含 @dcloudio/uni-app（uni-app 已移除，需重跑 npm run notices:gen）");
+  }
+  const doc = readText("docs/w0-evidence/03-uni-app许可与插件核查.md");
+  if (!doc.includes("原生微信小程序")) missing.push("03-uni-app许可与插件核查.md 未记录改用原生微信小程序的结论");
+  if (!doc.includes("零第三方依赖")) missing.push("03-uni-app许可与插件核查.md 未写明零第三方依赖");
+  return { pass: missing.length === 0, missing, found: [] };
 }
 
 function item4() {
@@ -185,7 +173,7 @@ function item5() {
 const items = [
   [1, "人社局咨询记录 + 律师书面意见", item1],
   [2, "微信认证 + 商户号费率截图", item2],
-  [3, "uni-app 许可与插件核查", item3],
+  [3, "客户端依赖与许可核查（原生小程序零第三方依赖）", item3],
   [4, "对象存储选型留证", item4],
   [5, "3 家工厂真实脏 Excel 样本", item5],
 ];

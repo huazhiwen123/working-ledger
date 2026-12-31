@@ -2,16 +2,12 @@
 // 生产依赖漏洞审计摘要（只读）：本地 `npm run audit:report` / `npm run audit:check` / CI `audit-upgrade`。
 // 模式：
 //   audit:report            只输出报告，exit 0（CI 摘要用）
-//   audit:check             硬门禁：critical/high 必须全部在 scripts/audit-baseline.json 豁免清单内，否则 exit 1
-//   --strict / AUDIT_STRICT=true   更严格：存在任何 critical/high 即 exit 1（漏洞清零后启用）
+//   --strict / AUDIT_STRICT=true   硬门禁：存在任何 critical/high 即 exit 1（当前已清零，audit:check 默认启用）
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { appendFileSync } from "node:fs";
 
 const args = new Set(process.argv.slice(2));
 const strict = args.has("--strict") || process.env.AUDIT_STRICT === "true";
-const check = args.has("--check");
-const BASELINE_PATH = fileURLToPath(new URL("./audit-baseline.json", import.meta.url));
 
 function runAudit() {
   const isWin = process.platform === "win32";
@@ -67,33 +63,10 @@ function render(report) {
   return lines.join("\n");
 }
 
-function loadBaseline() {
-  if (!existsSync(BASELINE_PATH)) return { allow: [] };
-  const parsed = JSON.parse(readFileSync(BASELINE_PATH, "utf8"));
-  return { allow: Array.isArray(parsed.allow) ? parsed.allow : [] };
-}
-
-function checkBaseline(report) {
-  const severe = severeEntries(report);
-  const { allow } = loadBaseline();
-  const allowed = new Set(allow);
-  const unexpected = severe.filter(([name]) => !allowed.has(name));
-  const stale = allow.filter((name) => !severe.some(([n]) => n === name));
-  if (stale.length > 0) console.log(`基线可移除（当前已不再报）：${stale.join(", ")}`);
-  if (unexpected.length > 0) {
-    console.error(`audit 门禁失败：新增 ${unexpected.length} 个未豁免的 critical/high：`);
-    for (const [name, x] of unexpected) console.error(` - ${x.severity} ${name}（${x.range}）`);
-    process.exit(1);
-  }
-  console.log(`audit 门禁通过：critical/high 共 ${severe.length} 个，均在基线豁免内（${allow.length} 项）`);
-}
-
 const report = runAudit();
 const md = render(report);
 console.log(md);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${md}\n`);
-
-if (check) checkBaseline(report);
 
 const v = report.metadata?.vulnerabilities ?? {};
 if (strict && (v.critical ?? 0) + (v.high ?? 0) > 0) {

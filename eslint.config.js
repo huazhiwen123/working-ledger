@@ -20,6 +20,14 @@ export default tseslint.config(
       },
     },
   },
+  {
+    files: ["apps/mini/**/*.js"],
+    languageOptions: {
+      globals: {
+        wx: "readonly", Page: "readonly", App: "readonly", getApp: "readonly", require: "readonly",
+      },
+    },
+  },
   ...tsStrict,
   {
     files: ["**/*.ts"],

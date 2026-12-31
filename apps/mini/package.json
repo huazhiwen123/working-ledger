@@ -2,21 +2,5 @@
   "name": "@wl/mini",
   "private": true,
   "version": "0.0.0",
-  "type": "module",
-  "description": "真工明账小程序端（uni-app Vue3，微信小程序先行；W2/W11 补页面与构建配置）",
-  "scripts": {
-    "dev:mp-weixin": "uni -p mp-weixin",
-    "build:mp-weixin": "uni build -p mp-weixin"
-  },
-  "dependencies": {
-    "@dcloudio/uni-app": "3.0.0-5030920261208003",
-    "@dcloudio/uni-components": "3.0.0-5030920261208003",
-    "@dcloudio/uni-mp-weixin": "3.0.0-5030920261208003",
-    "vue": "3.4.21"
-  },
-  "devDependencies": {
-    "@dcloudio/types": "3.4.31",
-    "@dcloudio/vite-plugin-uni": "3.0.0-5030920261208003",
-    "vite": "5.2.8"
-  }
+  "description": "真工明账小程序端（原生微信小程序，零第三方运行时依赖；W2/W11 补页面与构建配置）"
 }

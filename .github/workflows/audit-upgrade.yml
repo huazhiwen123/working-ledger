@@ -2,8 +2,8 @@
 # 2026-12-31：新增。定时（每周一 03:00 北京时间）+ push + workflow_dispatch。
 # 流程：npm audit 基线 → npm audit fix --omit=dev（不带 --force）→ 有 lockfile 变更则 npm ci + npm run verify 回归
 #      → 自动开/更新 PR（chore/npm-audit-fix）→ 输出升级后审计结果。
-# 默认报告模式：仍有 high/critical 不使任务失败（当前基线见 docs/L5L6安全加固与漏洞排查.md 第 2.4 节）；
-# workflow_dispatch 勾选 strict 则以硬门禁失败；漏洞清零后把 `npm audit --omit=dev --audit-level=high` 并入 verify.yml。
+# 默认报告模式：仍输出审计摘要但不使任务失败；当前生产依赖漏洞已清零（原生小程序改造后，见 docs/L5L6安全加固与漏洞排查.md 第 2.4 节）。
+# workflow_dispatch 勾选 strict 或 verify 内 `npm run audit:check` 则以硬门禁失败（存在任何 critical/high 即失败）。
 name: audit-upgrade
 on:
   push: { branches: [main] }

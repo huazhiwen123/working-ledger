@@ -36,8 +36,8 @@
 | `docs/W2身份目录接member表迁移方案.md` | 身份目录接 `member` 表方案（openid 列、L4 认证函数、回填/回滚、测试计划）；**已按方案 A 实施（D1—D3 已确认）** | W2 待办第 1 条 |
 | `docs/四层迁移与RLS执行步骤.md` | 七层迁移（L0—L6）与 RLS 门禁的完整执行步骤、自检 SQL、自动触发与排错 | 表 6-1 / 代码 5-8 |
 | `docs/L5L6安全加固与漏洞排查.md` | L5 审计与安全事件、L6 会话/传输加固、实测结果与遗留风险清单 | 12周验收表 W2 |
-| `docs/W0留证与验收.md` | W0 五项留证状态、初验结论（未通过）、复验条件与复验包（`npm run w0:check`）；**2026-12-31 起五项暂缓留空（公司主体未注册），注册后补齐** | 12周验收表 W0 |
-| `THIRD_PARTY_NOTICES.md` | 第三方依赖许可清单（`npm run notices:gen` 生成） | W0 uni-app 许可核查 |
+| `docs/W0留证与验收.md` | W0 五项留证状态、初验结论（未通过）、复验条件与复验包（`npm run w0:check`）；**2026-12-31 第 3 项已通过（原生小程序零第三方依赖），其余 4 项暂缓留空（公司主体未注册）** | 12周验收表 W0 |
+| `THIRD_PARTY_NOTICES.md` | 第三方依赖许可清单（`npm run notices:gen` 生成；458 包 / 10 种许可，不含 uni-app） | W0 客户端依赖与许可核查 |
 | `docs/adr/0008-对象存储选型-SeaweedFS与云COS.md` | 对象存储选型对比、许可与成本参考、替换影响面 | 报告 4.2 / 补注 #2/#4 |
 | `docs/12周验收表.md` | W1—W14 交付物、提示词、Gate 与 W0 并行项 | 规范表 4-4 / 排期表 |
 | `docs/人工逐行复核清单.md` | 14 个禁止 AI 独立完成的约束文件 | 规范表 8-6 |
@@ -72,7 +72,7 @@ npm run verify                    # typecheck → lint → test → db:init:test
 
 4. W1 按既定技术栈安装 NestJS 10.3.10 / Prisma 5.14.0 / Zod 3.23.8 / `@vitest/coverage-v8` 1.6.0（合计 394 包）；补 `experimentalDecorators`、`emitDecoratorMetadata`、`@wl/shared` workspace dist 导出与 TS references；Vitest 在 Windows 下启用 `fileParallelism: false` 规避并发 SSR 缓存 EPERM。
 
-> 2026-12-31 依赖升级：`@nestjs/{common,core,platform-express}` 10.3.10 → 12.8.0、`@nestjs/swagger` ^7.4.2 → ^12.2.0、`zod` 3.23.8 → 4.6.7（`npm audit --omit=dev` 51 → 36，剩余 19 个 critical/high 全部来自 `apps/mini` 的 uni-app 稳定线，见 `scripts/audit-baseline.json`）。`apps/api/tsconfig.json` 的 `outDir` 随之改为 `./dist`（Nest 12 在 npm workspace 下部分嵌套于 `apps/api/node_modules`，`node dist/api/main.js` 无法解析 `@nestjs/swagger`）；入口与 SDK 生成链同步为 `apps/api/dist/...`，Dockerfile runtime 增拷 `apps/api/dist` 与 `apps/api/node_modules`。
+> 2026-12-31 依赖升级与漏洞清零：`@nestjs/{common,core,platform-express}` 10.3.10 → 12.8.0、`@nestjs/swagger` ^7.4.2 → ^12.2.0、`zod` 3.23.8 → 4.6.7（`npm audit --omit=dev` 51 → 36）；随后移除 uni-app/vue/vite，`apps/mini` 改用**原生微信小程序**（零第三方依赖），`npm audit --omit=dev` **36 → 0**，删除 `scripts/audit-baseline.json`、`audit:check` 切 `--strict` 全量硬门禁，`THIRD_PARTY_NOTICES.md` 重生成（458 包 / 10 种许可）。`apps/api/tsconfig.json` 的 `outDir` 随之改为 `./dist`（Nest 12 在 npm workspace 下部分嵌套于 `apps/api/node_modules`，`node dist/api/main.js` 无法解析 `@nestjs/swagger`）；入口与 SDK 生成链同步为 `apps/api/dist/...`，Dockerfile runtime 增拷 `apps/api/dist` 与 `apps/api/node_modules`。
 
 当前结果（2026-12-31，Linux 容器 + 真实 PostgreSQL 实测）：`npm run verify` 五道门禁全绿 — `typecheck` ✅、`lint` ✅（0 errors / 0 warnings）、`test` ✅（6 文件 / 22 用例）、`test:rls` ✅（1 文件 / 16 用例，T-01—T-18）、`depcruise` ✅（77 modules / 173 dependencies / 0 violations）。
 

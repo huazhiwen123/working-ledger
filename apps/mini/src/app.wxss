@@ -1,0 +1,6 @@
+/* apps/mini/src/app.wxss —— 全局样式 */
+page {
+  background: #ffffff;
+  color: #222222;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+}

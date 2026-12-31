@@ -1,0 +1,7 @@
+<!-- apps/mini/src/pages/login/index.wxml —— 登录页 -->
+<view class="login">
+  <view class="title">真工明账</view>
+  <view class="subtitle">工时对账 · 净额服务</view>
+  <button class="login-btn" loading="{{loading}}" disabled="{{loading}}" bindtap="onLogin">微信一键登录</button>
+  <view wx:if="{{message}}" class="message">{{message}}</view>
+</view>

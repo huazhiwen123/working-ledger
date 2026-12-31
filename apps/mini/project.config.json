@@ -1,0 +1,20 @@
+{
+  "appid": "touristappid",
+  "projectname": "zhenggong-mingzhang-mini",
+  "description": "真工明账小程序端（原生微信小程序）",
+  "miniprogramRoot": "src/",
+  "compileType": "miniprogram",
+  "libVersion": "3.6.0",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "coverView": true,
+    "checkInvalidKey": true
+  },
+  "packOptions": {
+    "ignore": []
+  }
+}

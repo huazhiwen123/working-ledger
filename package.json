@@ -23,7 +23,7 @@
     "notices:gen": "node scripts/gen-third-party-notices.mjs",
     "w0:check": "node scripts/w0-verify.mjs",
     "audit:report": "node scripts/audit-report.mjs",
-    "audit:check": "node scripts/audit-report.mjs --check",
+    "audit:check": "node scripts/audit-report.mjs --strict",
     "prompt:check": "node scripts/check-prompts.mjs",
     "postinstall": "prisma generate --schema apps/api/prisma/schema.prisma"
   },

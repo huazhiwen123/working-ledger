@@ -3,7 +3,7 @@
 # （verify = typecheck → lint → test → db:init:test:local（临时空库：四层迁移 + test:rls）→ depcruise → audit:check）。
 # 2026-12-31：加 workflow_dispatch，可在 Actions 页面「Run workflow」直接复跑，不必再推空提交。
 # 2026-12-31：加 schedule（每日 18:00 UTC = 北京时间 02:00），RLS 门禁每日自动跑一次，不依赖推送或手动触发。
-# 2026-12-31：verify 链新增 `npm run audit:check`（依赖安全硬门禁：critical/high 必须全部在 scripts/audit-baseline.json 豁免清单内）。
+# 2026-12-31：verify 链新增 `npm run audit:check`（依赖安全硬门禁：--strict，存在任何 critical/high 即失败；原生小程序改造后已清零，无基线豁免）。
 name: verify
 on:
   push: { branches: [main] }

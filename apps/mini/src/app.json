@@ -1,0 +1,11 @@
+{
+  "pages": ["pages/login/index", "pages/index/index"],
+  "window": {
+    "navigationBarTitleText": "真工明账",
+    "navigationBarTextStyle": "black",
+    "navigationBarBackgroundColor": "#ffffff",
+    "backgroundColor": "#ffffff"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}
