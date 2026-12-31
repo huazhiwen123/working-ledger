@@ -47,6 +47,12 @@ enum DisputeStatus {
   CLOSED
 }
 
+/// W3 工时导入批次状态：全通过入库 / 有错整批不入库（留痕）
+enum ImportStatus {
+  IMPORTED
+  REJECTED
+}
+
 /// 工厂租户、套餐、状态（RLS：按 id 隔离，p_tenant_self）
 model tenant {
   id            String       @id @default(uuid()) @db.Uuid
@@ -153,10 +159,58 @@ model timesheet_item {
   created_at      DateTime @default(now())
 
   worker worker @relation(fields: [tenant_id, worker_id], references: [tenant_id, id], onDelete: Restrict)
+  importBatch import_batch? @relation(fields: [tenant_id, source_import_id], references: [tenant_id, id], onDelete: Restrict)
 
   @@unique([tenant_id, id])
   @@index([tenant_id, period])
   @@index([tenant_id, supplier_id, period])
+  @@index([tenant_id, source_import_id])
+}
+
+/// 工时导入批次（W3）：一次上传一条；REJECTED 也留痕（错误行可回看）
+/// 同租户同供应商同账期只允许一个 IMPORTED 批次：部分唯一索引 ux_import_batch_period 见迁移 20261231200000_timesheet_import
+model import_batch {
+  id               String       @id @default(uuid()) @db.Uuid
+  tenant_id        String       @db.Uuid
+  supplier_id      String       @db.Uuid
+  period           String       @db.VarChar(7) // YYYY-MM
+  file_name        String
+  file_sha256      String       @db.VarChar(64)
+  template_version String       @default("v1")
+  mapping          Json // 列键 → 列字母 / 表头快照
+  status           ImportStatus
+  total_rows       Int // 表头行以下数据行总数 = imported + ignored + error
+  imported_rows    Int
+  ignored_rows     Int
+  error_rows       Int // 按行去重
+  created_by       String       @db.Uuid
+  created_at       DateTime     @default(now())
+
+  errors import_row_error[]
+  items  timesheet_item[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, file_sha256])
+  @@index([tenant_id, supplier_id, period])
+}
+
+/// 工时导入错误行明细（W3）：一行可多列多错（row_no + column_key + error_code）；raw_value 截断且身份证列只存 maskId
+model import_row_error {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenant_id     String   @db.Uuid
+  batch_id      String   @db.Uuid
+  row_no        Int // Excel 原始行号（1-based，含表头）
+  column_letter String?  @db.VarChar(3)
+  column_key    String?  @db.VarChar(32)
+  error_code    String   @db.VarChar(48)
+  raw_value     String?  @db.VarChar(64)
+  message       String   @db.VarChar(200)
+  created_at    DateTime @default(now())
+
+  batch import_batch @relation(fields: [tenant_id, batch_id], references: [tenant_id, id], onDelete: Restrict)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, batch_id, row_no])
 }
 
 /// 比对规则（可配置；(tenant_id, code) 唯一）

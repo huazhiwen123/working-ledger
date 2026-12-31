@@ -21,6 +21,7 @@
     "db:init:test:local": "bash scripts/local-db-e2e.sh",
     "sdk:gen": "node scripts/gen-sdk.mjs",
     "notices:gen": "node scripts/gen-third-party-notices.mjs",
+    "template:gen": "node scripts/gen-timesheet-template.mjs",
     "w0:check": "node scripts/w0-verify.mjs",
     "audit:report": "node scripts/audit-report.mjs",
     "audit:check": "node scripts/audit-report.mjs --strict",

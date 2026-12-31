@@ -34,6 +34,8 @@ COPY --from=build /app/packages/shared/package.json ./packages/shared/package.js
 COPY --from=build /app/packages/shared/dist ./packages/shared/dist
 COPY --from=build /app/apps/api/package.json ./apps/api/package.json
 COPY --from=build /app/apps/api/prisma ./apps/api/prisma
+# 工时导入模板 v1（GET /v1/timesheet/imports/template 下发；由 npm run template:gen 生成并入版本库）
+COPY --from=build /app/apps/api/resources ./apps/api/resources
 COPY infra/pg/init ./infra/pg/init
 COPY infra/api-entrypoint.sh ./infra/api-entrypoint.sh
 # 非 root 运行：显式创建固定 uid/gid 的 wl 用户（wl-node:24 基础镜像不含 node 用户）；

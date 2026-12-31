@@ -10,8 +10,8 @@
 | 层 | 脚本/命令 | 作用 | 执行身份 |
 |---|---|---|---|
 | L0 角色 | `infra/pg/init/01-roles.sql` | 建 `app_migrator / app_business / app_readonly` 三角色，授最小权限，`NOBYPASSRLS` | 超级用户 `postgres` |
-| L1 结构 | `npx prisma migrate deploy --schema apps/api/prisma/schema.prisma` | 应用迁移：`20261231103000_init`（13 张业务表 + 5 枚举 + 复合外键）、`20261231163000_member_openid`（member.openid）、`20261231180000_app_session`（L6 会话表） | `app_migrator` |
-| L2 策略 | `infra/pg/init/02-rls.sql` | 13 张业务表 `ENABLE + FORCE ROW LEVEL SECURITY` 并建隔离策略；`app_session` 单独 deny-all + `REVOKE ALL`（`_prisma_migrations` 豁免） | 超级用户 |
+| L1 结构 | `npx prisma migrate deploy --schema apps/api/prisma/schema.prisma` | 应用迁移：`20261231103000_init`（13 张业务表 + 5 枚举 + 复合外键）、`20261231163000_member_openid`（member.openid）、`20261231180000_app_session`（L6 会话表）、`20261231200000_timesheet_import`（W3：`import_batch` / `import_row_error` 两表 + `ImportStatus` 枚举 + `timesheet_item.source_import_id` 复合外键 + 部分唯一索引 `ux_import_batch_period`） | `app_migrator` |
+| L2 策略 | `infra/pg/init/02-rls.sql` | 15 张业务表 `ENABLE + FORCE ROW LEVEL SECURITY` 并建隔离策略（含 W3 `import_batch` / `import_row_error`）；`app_session` 单独 deny-all + `REVOKE ALL`（`_prisma_migrations` 豁免） | 超级用户 |
 | L3 逻辑 | `infra/pg/init/03-triggers.sql` | 3 个触发器（净额红线 / 薪资字段拦截 / 审计哈希链）+ 幂等唯一索引 + `REVOKE UPDATE, DELETE` | 超级用户 |
 | L4 认证查询 | `infra/pg/init/04-auth.sql` | 2 个 `SECURITY DEFINER` 最小函数（`auth_lookup_member_by_openid` / `auth_lookup_member_by_user`，owner=postgres、固定 `search_path`、只返回 4 列、仅 `app_business` 可 EXECUTE）+ 末尾自检（owner/definer/search_path/授权） | 超级用户 `postgres`（**不能**用 `app_migrator`，FORCE RLS 下 owner 也查不到行） |
 | L5 审计与安全事件 | `infra/pg/init/05-security.sql` | `audit_chain_verify(tenant_id)` 审计链逐行重算校验（SECURITY INVOKER，只能校验当前租户上下文）+ 自检；应用层越权写记 `CROSS_TENANT_WRITE` 事件入审计链 | 超级用户 `postgres` |
@@ -97,7 +97,7 @@ run wl-node:24 env \
   npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
 ```
 
-预期输出：`All migrations have been successfully applied.`；`apps/api/prisma/migrations/20261231103000_init/migration.sql` 应用成功，13 张业务表属主为 `app_migrator`。
+预期输出：`All migrations have been successfully applied.`；`apps/api/prisma/migrations/20261231103000_init/migration.sql` 应用成功，15 张业务表属主为 `app_migrator`。
 
 ### L2 策略（RLS）
 
@@ -153,11 +153,11 @@ run wl-node:24 psql -h localhost -U postgres -d wl_test -v ON_ERROR_STOP=1 -f in
 ### 七层完成后自检（建议每次迁移后核对）
 
 ```bash
-# 14 张表（13 业务表 + app_session）全部 ENABLE + FORCE RLS
+# 16 张表（15 业务表 + app_session）全部 ENABLE + FORCE RLS
 docker exec wl-pg-fresh psql -U postgres -d wl_test -tAc "
   select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname='public' and c.relkind='r' and c.relname <> '_prisma_migrations'
-    and c.relrowsecurity and c.relforcerowsecurity"          -- 期望 14
+    and c.relrowsecurity and c.relforcerowsecurity"          -- 期望 16
 
 # 三个角色均非超级用户、不可绕过 RLS
 docker exec wl-pg-fresh psql -U postgres -d wl_test -tAc "
