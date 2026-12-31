@@ -9,7 +9,11 @@ const tsStrict = tseslint.configs.strictTypeChecked.map((block) => ({
 }));
 
 export default tseslint.config(
-  { ignores: ["**/dist/**", "**/node_modules/**", "**/coverage/**"] },
+  {
+    // packages/sdk/src/types.ts 是 scripts/gen-sdk.mjs 的生成物（@generated，禁止手改），
+    // 由 sdk:gen 里的 tsc --noEmit 校验，不参与手写代码的体积/风格规则。
+    ignores: ["**/dist/**", "**/node_modules/**", "**/coverage/**", "packages/sdk/src/types.ts"],
+  },
   js.configs.recommended,
   {
     files: ["**/*.js", "**/*.mjs"],
