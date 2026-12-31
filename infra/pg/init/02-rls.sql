@@ -14,13 +14,13 @@ CREATE POLICY p_tenant_self ON tenant
   USING (id::text = current_setting('app.tenant_id', true))
   WITH CHECK (id::text = current_setting('app.tenant_id', true));
 
--- 2) 其余业务表统一按 tenant_id 隔离（含 W3 新增 import_batch / import_row_error）
+-- 2) 其余业务表统一按 tenant_id 隔离（含 W3 新增 import_batch / import_row_error、W4 新增 recon_run）
 DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY[
     'member', 'supplier', 'worker', 'attendance_record', 'timesheet_item',
-    'recon_rule', 'recon_diff', 'dispute', 'subscription', 'billing_ledger',
+    'recon_rule', 'recon_run', 'recon_diff', 'dispute', 'subscription', 'billing_ledger',
     'audit_log', 'pay_event', 'import_batch', 'import_row_error'
   ] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);

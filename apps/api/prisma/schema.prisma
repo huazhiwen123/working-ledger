@@ -53,6 +53,14 @@ enum ImportStatus {
   REJECTED
 }
 
+/// W4 比对批次状态：执行中 / 成功（当前生效）/ 被新 run 取代（历史）/ 失败
+enum ReconRunStatus {
+  RUNNING
+  SUCCEEDED
+  SUPERSEDED
+  FAILED
+}
+
 /// 工厂租户、套餐、状态（RLS：按 id 隔离，p_tenant_self）
 model tenant {
   id            String       @id @default(uuid()) @db.Uuid
@@ -66,6 +74,7 @@ model tenant {
   members       member[]
   suppliers     supplier[]
   workers       worker[]
+  reconRuns     recon_run[]
   subscriptions subscription[]
   ledgers       billing_ledger[]
   audits        audit_log[]
@@ -99,8 +108,10 @@ model supplier {
   status      String   @default("ACTIVE")
   created_at  DateTime @default(now())
 
-  tenant  tenant   @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
-  workers worker[]
+  tenant     tenant       @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  workers    worker[]
+  reconRuns  recon_run[]
+  reconDiffs recon_diff[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, credit_code])
@@ -122,6 +133,7 @@ model worker {
   supplier   supplier           @relation(fields: [tenant_id, supplier_id], references: [tenant_id, id], onDelete: Restrict)
   attendance attendance_record[]
   items      timesheet_item[]
+  reconDiffs recon_diff[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, supplier_id, pii_index])
@@ -168,12 +180,15 @@ model timesheet_item {
 }
 
 /// 工时导入批次（W3）：一次上传一条；REJECTED 也留痕（错误行可回看）
-/// 同租户同供应商同账期只允许一个 IMPORTED 批次：部分唯一索引 ux_import_batch_period 见迁移 20261231200000_timesheet_import
+/// kind：TIMESHEET（W3 工时申报）/ ATTENDANCE（W4 考勤，D9 方案 A 复用同管线）
+/// 同租户同供应商同账期每类只允许一个 IMPORTED 批次：部分唯一索引 ux_import_batch_period / ux_import_batch_attendance
+/// 见迁移 20261231200000_timesheet_import、20261231230000_recon_engine
 model import_batch {
   id               String       @id @default(uuid()) @db.Uuid
   tenant_id        String       @db.Uuid
   supplier_id      String       @db.Uuid
   period           String       @db.VarChar(7) // YYYY-MM
+  kind             String       @default("TIMESHEET") @db.VarChar(16) // TIMESHEET / ATTENDANCE
   file_name        String
   file_sha256      String       @db.VarChar(64)
   template_version String       @default("v1")
@@ -227,20 +242,58 @@ model recon_rule {
   @@index([tenant_id])
 }
 
-/// 差异明细与处置状态
+/// 比对批次（W4）：按「租户 + 供应商 + 账期」一次 run；成功时旧 SUCCEEDED 置 SUPERSEDED（历史保留）
+/// 同 (tenant, supplier, period) 只允许一个 RUNNING：部分唯一索引 ux_recon_run_running 见迁移 20261231230000_recon_engine
+model recon_run {
+  id                          String         @id @default(uuid()) @db.Uuid
+  tenant_id                   String         @db.Uuid
+  supplier_id                 String         @db.Uuid
+  period                      String         @db.VarChar(7) // YYYY-MM
+  status                      ReconRunStatus @default(RUNNING)
+  timesheet_count             Int            @default(0)
+  attendance_count            Int            @default(0)
+  diff_count                  Int            @default(0)
+  declared_total_cents        BigInt         @default(0)
+  attendance_base_total_cents BigInt         @default(0)
+  total_delta_cents           BigInt         @default(0)
+  created_by                  String         @db.Uuid
+  created_at                  DateTime       @default(now())
+  finished_at                 DateTime?
+
+  tenant   tenant       @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  supplier supplier     @relation(fields: [tenant_id, supplier_id], references: [tenant_id, id], onDelete: Restrict)
+  diffs    recon_diff[]
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, supplier_id, period, created_at])
+}
+
+/// 差异明细与处置状态（W4 扩展：run_id / supplier_id / period / worker_id / work_date / detail；item_id 可空——R-04 无申报行）
 model recon_diff {
-  id                String     @id @default(uuid()) @db.Uuid
-  tenant_id         String     @db.Uuid
-  item_id           String     @db.Uuid
-  rule_code         String
+  id                 String     @id @default(uuid()) @db.Uuid
+  tenant_id          String     @db.Uuid
+  run_id             String     @db.Uuid
+  supplier_id        String     @db.Uuid
+  period             String     @db.VarChar(7) // YYYY-MM
+  worker_id          String     @db.Uuid
+  work_date          DateTime   @db.Date
+  item_id            String?    @db.Uuid // 申报行；「有考勤无申报」为 NULL
+  rule_code          String
   amount_delta_cents BigInt
-  status            DiffStatus @default(OPEN)
-  resolved_by       String?    @db.Uuid
-  resolved_at       DateTime?
-  created_at        DateTime   @default(now())
+  detail             Json       @default("{}") // 申报/考勤/单价/金额/说明快照（12 列展示与 PDF 直接取）
+  status             DiffStatus @default(OPEN)
+  resolved_by        String?    @db.Uuid
+  resolved_at        DateTime?
+  created_at         DateTime   @default(now())
+
+  run      recon_run @relation(fields: [tenant_id, run_id], references: [tenant_id, id], onDelete: Cascade)
+  supplier supplier  @relation(fields: [tenant_id, supplier_id], references: [tenant_id, id], onDelete: Restrict)
+  worker   worker    @relation(fields: [tenant_id, worker_id], references: [tenant_id, id], onDelete: Restrict)
 
   @@unique([tenant_id, id])
   @@index([tenant_id, status])
+  @@index([tenant_id, run_id])
+  @@index([tenant_id, supplier_id, period, status])
 }
 
 /// 争议单与证据、超期升级时间戳

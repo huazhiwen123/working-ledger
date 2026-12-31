@@ -22,6 +22,11 @@ export const DiffStatus = {
 } as const;
 export type DiffStatus = (typeof DiffStatus)[keyof typeof DiffStatus];
 
+export const ReconRunStatus = {
+  RUNNING: "RUNNING", SUCCEEDED: "SUCCEEDED", SUPERSEDED: "SUPERSEDED", FAILED: "FAILED",
+} as const;
+export type ReconRunStatus = (typeof ReconRunStatus)[keyof typeof ReconRunStatus];
+
 export const DisputeStatus = {
   OPEN: "OPEN", EVIDENCE: "EVIDENCE", ESCALATED: "ESCALATED", CLOSED: "CLOSED",
 } as const;
