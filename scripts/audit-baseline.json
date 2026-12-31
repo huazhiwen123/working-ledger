@@ -1,0 +1,25 @@
+{
+  "updatedAt": "2026-12-31",
+  "note": "仅豁免 critical/high；moderate/low 只报告不阻断。下列包全部来自 apps/mini 的 uni-app 稳定线 3.0.0-5030920261208003：其依赖精确锁定 vite 5.2.8（vite-plugin-uni peer 精确 5.2.8）、vue 3.4.21（@vue/shared 3.4.21）与 @dcloudio/* 同版本，npm audit fix 无法在不破坏 uni-app 的前提下修复。等 uni-app 稳定版支持新 vite/vue 或替换小程序构建链后，删除对应条目并重跑 npm run audit:check。",
+  "allow": [
+    "@dcloudio/uni-app",
+    "@dcloudio/uni-cli-shared",
+    "@dcloudio/uni-components",
+    "@dcloudio/uni-h5",
+    "@dcloudio/uni-h5-vite",
+    "@dcloudio/uni-h5-vue",
+    "@intlify/core-base",
+    "@intlify/message-compiler",
+    "@intlify/message-resolver",
+    "@intlify/runtime",
+    "@intlify/vue-devtools",
+    "@vue/server-renderer",
+    "adm-zip",
+    "jpeg-js",
+    "postcss",
+    "source-map-js",
+    "vite",
+    "vue",
+    "ws"
+  ]
+}

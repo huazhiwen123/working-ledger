@@ -25,7 +25,7 @@
   清单见 `docs/人工逐行复核清单.md`（14 个约束文件）。
 
 ## 4. 提交前必须通过
-`npm run verify` = typecheck + lint + test + db:init:test:local（自起临时空库：四层迁移 + test:rls）+ depcruise
+`npm run verify` = typecheck + lint + test + db:init:test:local（自起临时空库：七层迁移 L0—L6 + test:rls）+ depcruise + audit:check（依赖安全硬门禁：critical/high 须全部在 `scripts/audit-baseline.json` 豁免清单内）
 红则修，不得注释掉测试或加 `@ts-ignore` 过关。
 
 ## 5. 生成代码的默认拒绝项

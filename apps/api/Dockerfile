@@ -17,7 +17,8 @@ COPY tsconfig.base.json tsconfig.json ./
 COPY packages/shared packages/shared
 COPY apps/api apps/api
 RUN npx prisma generate --schema apps/api/prisma/schema.prisma \
- && npx tsc -b apps/api
+ && npx tsc -b apps/api \
+ && mkdir -p apps/api/node_modules
 
 FROM ${NODE_IMAGE} AS runtime
 WORKDIR /app
@@ -25,7 +26,8 @@ ENV NODE_ENV=prod
 # curl 供 healthcheck；bash + postgresql-client 供 entrypoint 跑 L2/L3 SQL；openssl/libc6-compat 供 Prisma 引擎
 RUN apk add --no-cache openssl libc6-compat bash postgresql-client curl
 COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
+COPY --from=build /app/apps/api/dist ./apps/api/dist
+COPY --from=build /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/packages/shared/package.json ./packages/shared/package.json
 COPY --from=build /app/packages/shared/dist ./packages/shared/dist

@@ -4,11 +4,11 @@ import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import openapiTS, { astToString } from "openapi-typescript";
 
-// 0) 确保后端已编译（export-openapi.js 在 dist/api/scripts/ 下）
+// 0) 确保后端已编译（export-openapi.js 在 apps/api/dist/scripts/ 下）
 execSync("npx tsc -b apps/api/tsconfig.json", { stdio: "inherit" });
 
 // 1) 由后端导出 openapi.json（不启动 HTTP，直接调 Nest 工厂）
-execSync("node dist/api/scripts/export-openapi.js", { stdio: "inherit" });
+execSync("node apps/api/dist/scripts/export-openapi.js", { stdio: "inherit" });
 
 // 2) 生成类型
 const schema = JSON.parse(readFileSync("openapi.json", "utf8"));

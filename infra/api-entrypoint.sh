@@ -26,4 +26,4 @@ echo "[entrypoint] L3: 03-triggers.sql"
 psql "$PSQL_URL" -v ON_ERROR_STOP=1 -q -f infra/pg/init/03-triggers.sql
 
 echo "[entrypoint] 启动 API（NODE_ENV=${NODE_ENV:-prod}，PORT=${PORT:-3000}，AUTH_DIRECTORY=${AUTH_DIRECTORY:-db}）"
-exec node dist/api/main.js
+exec node apps/api/dist/main.js

@@ -41,8 +41,7 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
             git diff --stat -- package.json package-lock.json
           fi
-      - name: 按新 lockfile 重装依赖
-        if: steps.diff.outputs.changed == 'true'
+      - name: 按 lockfile 重装依赖（audit fix --omit=dev 会移除 devDependencies，需恢复）
         run: npm ci
       - name: 安装 psql
         if: steps.diff.outputs.changed == 'true'

@@ -1,5 +1,5 @@
 // apps/api/src/scripts/export-openapi.ts —— 导出 OpenAPI 契约（不启动 HTTP）
-// 由 scripts/gen-sdk.mjs 调用：node dist/api/scripts/export-openapi.js
+// 由 scripts/gen-sdk.mjs 调用：node apps/api/dist/scripts/export-openapi.js
 import "reflect-metadata";
 import { writeFileSync } from "node:fs";
 import { NestFactory } from "@nestjs/core";

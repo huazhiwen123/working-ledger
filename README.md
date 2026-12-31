@@ -18,7 +18,7 @@
 | `package.json` | workspaces 与唯一验证入口 `npm run verify` | 规范代码 3-2 全文 |
 | `.eslintrc` / `eslint.config.js` | A1/A2/A5/A7 原则的自动报错规则 | 规范代码 3-4 |
 | `.dependency-cruiser.js` | 五条依赖规则中的自动守卫 | 规范代码 3-3 |
-| `.github/workflows/verify.yml` | CI 主流水线（`db:init:test:local` 自起临时 PG：四层迁移 + 真 PG 跑 RLS，无 service 容器；生成物 diff 拦截） | 规范代码 9-2 |
+| `.github/workflows/verify.yml` | CI 主流水线（`db:init:test:local` 自起临时 PG：七层迁移 L0—L6 + 真 PG 跑 RLS + 依赖安全门禁，无 service 容器；生成物 diff 拦截） | 规范代码 9-2 |
 | `.github/workflows/rls-gate.yml` | RLS 越权门禁独立流水线（push / PR / 手动 / 每日定时） | 2026-12-31 拆分 |
 | `.github/workflows/audit-upgrade.yml` | 生产依赖漏洞审计与自动升级（push main / 每周一 03:00 / 手动；摘要 + 非破坏性 `npm audit fix` + verify 回归 + 自动 PR） | 2026-12-31 新增 |
 | `infra/docker-compose.yml` | 5 容器单机拓扑；PG/Redis 仅 `expose` | 规范代码 10-1（存储按补注替换） |
@@ -53,11 +53,11 @@ openssl rand -hex 20 > infra/secrets/pg_pwd.txt
 openssl req -x509 -nodes -newkey rsa:2048 -days 365 -subj "/CN=localhost" \
   -keyout infra/nginx/certs/privkey.pem -out infra/nginx/certs/fullchain.pem
 docker compose -f infra/docker-compose.yml up -d --build
-npm run verify                    # typecheck → lint → test → db:init:test:local（临时空库：四层迁移+test:rls）→ depcruise
+npm run verify                    # typecheck → lint → test → db:init:test:local（临时空库：七层迁移+test:rls）→ depcruise → audit:check
 ```
 
 > 顺序严格按四层迁移（表 6-1），已内置到容器入口：pg 首启由 `00-init-roles.sql` 用 `\getenv` 读取 `PG_*_PASSWORD` 执行 `01-roles.sql`（L0）→ api 容器入口 `infra/api-entrypoint.sh` 等 pg 就绪后依次 `prisma migrate deploy`（L1）→ `02-rls.sql`（L2）→ `03-triggers.sql`（L3）→ 启动 API。`PG_*_PASSWORD` 须与 `infra/.env.prod` 两条 `DATABASE_URL` 的口令一致；`MIGRATE_DATABASE_URL` 用 `app_migrator`，`DATABASE_URL` 用 `app_business`（受 RLS）。切勿在表未建好时手工跑 RLS 脚本。
-> 本地一键自检（不碰本机 `wl_dev`，临时空库跑完即删）：`npm run db:init:test:local` —— `scripts/local-db-e2e.sh` 起临时 PG 容器 → 建 `wl_test` → `infra/db-init-test.sh` 四层 → `npm run test:rls` → 自动清理；运行镜像默认 `wl-node:20`（无则按 `infra/test/Dockerfile` 构建），依赖走 `wl_node_modules` 卷（空则容器内 `npm ci`）。
+> 本地一键自检（不碰本机 `wl_dev`，临时空库跑完即删）：`npm run db:init:test:local` —— `scripts/local-db-e2e.sh` 起临时 PG 容器 → 建 `wl_test` → `infra/db-init-test.sh` 七层 → `npm run test:rls` → 自动清理；运行镜像默认 `wl-node:24`（无则按 `infra/test/Dockerfile` 构建），依赖走 `wl_node_modules` 卷（空或与 `package-lock.json` 指纹不一致时容器内自动 `npm ci`）。
 > `npm run verify` 已内置这一步（不再要求本机先有 `wl_dev` 或 PG 服务），CI 与本地跑的是同一条 `npm run verify`；仅当宿主自带 node/npm/psql（如 CI 的 ubuntu-latest）时设 `WL_RUNNER=host`，Windows 本机默认走容器。
 > 当前 7 个适配器端口已按三件套落盘（`*.real.ts` 须人工逐行复核，尤其 `wxpay.real.ts` 验签与解密）；W1 的共享层、承重代码、`auth` / `timesheet` 模块与单测、T-01—T-18 越权用例已落盘并跑通，W2—W12 业务功能按 P0—P16 提示词继续生成。
 > `package.json` 已补 `@types/node` 与 `"type": "module"`；未执行 `npm install` 前单独做 TS 检查会报 `node:*` / `Buffer` 缺类型（TS2591），装依赖后即消。
@@ -71,6 +71,8 @@ npm run verify                    # typecheck → lint → test → db:init:test
 3. `eslint.config.js` 补 `projectService`、忽略 `dist/**`、类型感知规则仅作用于 `**/*.ts`；`.dependency-cruiser.js` 由 `module.exports` 改为 ESM `export default`。
 
 4. W1 按既定技术栈安装 NestJS 10.3.10 / Prisma 5.14.0 / Zod 3.23.8 / `@vitest/coverage-v8` 1.6.0（合计 394 包）；补 `experimentalDecorators`、`emitDecoratorMetadata`、`@wl/shared` workspace dist 导出与 TS references；Vitest 在 Windows 下启用 `fileParallelism: false` 规避并发 SSR 缓存 EPERM。
+
+> 2026-12-31 依赖升级：`@nestjs/{common,core,platform-express}` 10.3.10 → 12.8.0、`@nestjs/swagger` ^7.4.2 → ^12.2.0、`zod` 3.23.8 → 4.6.7（`npm audit --omit=dev` 51 → 36，剩余 19 个 critical/high 全部来自 `apps/mini` 的 uni-app 稳定线，见 `scripts/audit-baseline.json`）。`apps/api/tsconfig.json` 的 `outDir` 随之改为 `./dist`（Nest 12 在 npm workspace 下部分嵌套于 `apps/api/node_modules`，`node dist/api/main.js` 无法解析 `@nestjs/swagger`）；入口与 SDK 生成链同步为 `apps/api/dist/...`，Dockerfile runtime 增拷 `apps/api/dist` 与 `apps/api/node_modules`。
 
 当前结果（2026-12-31，Linux 容器 + 真实 PostgreSQL 实测）：`npm run verify` 五道门禁全绿 — `typecheck` ✅、`lint` ✅（0 errors / 0 warnings）、`test` ✅（6 文件 / 22 用例）、`test:rls` ✅（1 文件 / 16 用例，T-01—T-18）、`depcruise` ✅（77 modules / 173 dependencies / 0 violations）。
 

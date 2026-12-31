@@ -192,7 +192,7 @@ run wl-node:24 env \
 
 - `infra/pg/init/00-init-roles.sql` 在 PG 首启（空数据卷）时由 `docker-entrypoint-initdb.d` 执行：超级用户建 `pgcrypto` → `\getenv` 读 `PG_MIGRATOR_PASSWORD / PG_BUSINESS_PASSWORD / PG_READONLY_PASSWORD` → `\i /opt/wl/01-roles.sql`（即 L0）。
 - `infra/pg/init/04-auth.sql`、`05-security.sql`、`06-session.sql` 同时挂载为 `docker-entrypoint-initdb.d/01-auth.sql`、`02-security.sql`、`03-session.sql`（排在 00 之后）：以 postgres 建 L4/L5/L6 函数（plpgsql 延迟解析表名，可先于 L1 建表）。
-- `api` 容器入口 `infra/api-entrypoint.sh`：等 pg 可连接 → `prisma migrate deploy`（`MIGRATE_DATABASE_URL`，即 L1）→ `psql` 执行 `02-rls.sql`（L2）→ `psql` 执行 `03-triggers.sql`（L3）→ `node dist/api/main.js`。entrypoint **不执行 L4**（不持有超级用户凭证）。
+- `api` 容器入口 `infra/api-entrypoint.sh`：等 pg 可连接 → `prisma migrate deploy`（`MIGRATE_DATABASE_URL`，即 L1）→ `psql` 执行 `02-rls.sql`（L2）→ `psql` 执行 `03-triggers.sql`（L3）→ `node apps/api/dist/main.js`。entrypoint **不执行 L4**（不持有超级用户凭证）。
 - **已有数据卷升级**（initdb 不会重跑）：需手工以 postgres 执行一次 L4/L5/L6（04/05/06），并跑 L1 新迁移（由 api 容器入口自动完成）；**完整步骤（执行 → 函数自检 → 授权核对）已写在 `infra/docker-compose.yml` 的 `pg` 服务注释里**，可直接照抄：
   ```bash
   for f in 04-auth.sql 05-security.sql 06-session.sql; do

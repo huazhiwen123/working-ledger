@@ -3,7 +3,7 @@
   "compilerOptions": {
     "composite": true,
     "rootDir": "src",
-    "outDir": "../../dist/api",
+    "outDir": "./dist",
     "types": ["node"]
   },
   "include": ["src/**/*.ts"],

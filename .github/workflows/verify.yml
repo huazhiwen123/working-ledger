@@ -1,8 +1,9 @@
 # .github/workflows/verify.yml —— 规范代码 9-2 全文
 # 2026-12-31：去掉 postgres/redis service 容器，CI 与本地跑同一条单命令 `npm run verify`
-# （verify = typecheck → lint → test → db:init:test:local（临时空库：四层迁移 + test:rls）→ depcruise）。
+# （verify = typecheck → lint → test → db:init:test:local（临时空库：四层迁移 + test:rls）→ depcruise → audit:check）。
 # 2026-12-31：加 workflow_dispatch，可在 Actions 页面「Run workflow」直接复跑，不必再推空提交。
 # 2026-12-31：加 schedule（每日 18:00 UTC = 北京时间 02:00），RLS 门禁每日自动跑一次，不依赖推送或手动触发。
+# 2026-12-31：verify 链新增 `npm run audit:check`（依赖安全硬门禁：critical/high 必须全部在 scripts/audit-baseline.json 豁免清单内）。
 name: verify
 on:
   push: { branches: [main] }
@@ -20,7 +21,7 @@ jobs:
         with: { node-version: "24", cache: "npm" }
       - run: npm ci
       - run: command -v psql || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
-      - name: npm run verify（含自起临时空库：四层迁移 + 越权门禁）
+      - name: npm run verify（含自起临时空库：七层迁移 + 越权门禁 + 依赖安全硬门禁）
         run: npm run verify
         env:
           WL_RUNNER: host       # CI 宿主已有 node 24 + psql，复用 setup-node 装好的依赖

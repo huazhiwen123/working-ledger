@@ -106,12 +106,23 @@ else
   run_cmd() { ( cd "$ROOT" && "$@" ); }
 fi
 
-# 5) docker 模式依赖检查（缺则 npm ci + prisma generate）；host 模式用宿主已装依赖
+# 5) docker 模式依赖检查（缺/与 package-lock.json 不一致则 npm ci + prisma generate）；host 模式用宿主已装依赖
 if [ "$RUNNER" = "docker" ]; then
-  if ! run_cmd sh -c 'test -x node_modules/.bin/vitest && test -d node_modules/.prisma/client && test -x node_modules/@prisma/engines/schema-engine-linux-musl-openssl-3.0.x' 2>/dev/null; then
-    if [ "${SKIP_INSTALL:-0}" = "1" ]; then echo "依赖卷 $DEPS_VOLUME 不完整，且 SKIP_INSTALL=1" >&2; exit 1; fi
-    echo "== 依赖卷 $DEPS_VOLUME 为空/不完整，容器内安装依赖（首次约 1—3 分钟）"
-    run_cmd sh -c 'npm ci --no-audit --no-fund && npx prisma generate --schema apps/api/prisma/schema.prisma'
+  if command -v sha256sum >/dev/null 2>&1; then
+    LOCK_SHA="$(sha256sum "$ROOT/package-lock.json" | awk '{print $1}')"
+  else
+    LOCK_SHA="$(shasum -a 256 "$ROOT/package-lock.json" | awk '{print $1}')"
+  fi
+  NEED_INSTALL=0
+  run_cmd sh -c 'test -x node_modules/.bin/vitest && test -d node_modules/.prisma/client && test -x node_modules/@prisma/engines/schema-engine-linux-musl-openssl-3.0.x' 2>/dev/null || NEED_INSTALL=1
+  if [ "$NEED_INSTALL" = "0" ]; then
+    STAMP="$(run_cmd sh -c 'cat node_modules/.wl-lock-sha 2>/dev/null' 2>/dev/null || true)"
+    [ "$STAMP" = "$LOCK_SHA" ] || NEED_INSTALL=1
+  fi
+  if [ "$NEED_INSTALL" = "1" ]; then
+    if [ "${SKIP_INSTALL:-0}" = "1" ]; then echo "依赖卷 $DEPS_VOLUME 为空/与 package-lock.json 不一致，且 SKIP_INSTALL=1" >&2; exit 1; fi
+    echo "== 依赖卷 $DEPS_VOLUME 为空/与 package-lock.json 不一致，容器内安装依赖（约 1—3 分钟）"
+    run_cmd sh -c "npm ci --no-audit --no-fund && npx prisma generate --schema apps/api/prisma/schema.prisma && printf '%s' '$LOCK_SHA' > node_modules/.wl-lock-sha"
   fi
 fi
 
