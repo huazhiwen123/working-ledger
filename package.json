@@ -15,7 +15,8 @@
     "db:init:test": "bash infra/db-init-test.sh",
     "db:init:test:local": "bash scripts/local-db-e2e.sh",
     "sdk:gen": "node scripts/gen-sdk.mjs",
-    "prompt:check": "node scripts/check-prompts.mjs"
+    "prompt:check": "node scripts/check-prompts.mjs",
+    "postinstall": "prisma generate --schema apps/api/prisma/schema.prisma"
   },
   "devDependencies": {
     "@types/node": "20.12.7",
