@@ -2,11 +2,14 @@
 # 2026-12-31：去掉 postgres/redis service 容器，CI 与本地跑同一条单命令 `npm run verify`
 # （verify = typecheck → lint → test → db:init:test:local（临时空库：四层迁移 + test:rls）→ depcruise）。
 # 2026-12-31：加 workflow_dispatch，可在 Actions 页面「Run workflow」直接复跑，不必再推空提交。
+# 2026-12-31：加 schedule（每日 18:00 UTC = 北京时间 02:00），RLS 门禁每日自动跑一次，不依赖推送或手动触发。
 name: verify
 on:
   push: { branches: [main] }
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "0 18 * * *"
 
 jobs:
   verify:
