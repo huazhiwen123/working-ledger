@@ -1,10 +1,12 @@
 # .github/workflows/verify.yml —— 规范代码 9-2 全文
 # 2026-12-31：去掉 postgres/redis service 容器，CI 与本地跑同一条单命令 `npm run verify`
 # （verify = typecheck → lint → test → db:init:test:local（临时空库：四层迁移 + test:rls）→ depcruise）。
+# 2026-12-31：加 workflow_dispatch，可在 Actions 页面「Run workflow」直接复跑，不必再推空提交。
 name: verify
 on:
   push: { branches: [main] }
   pull_request:
+  workflow_dispatch:
 
 jobs:
   verify:
