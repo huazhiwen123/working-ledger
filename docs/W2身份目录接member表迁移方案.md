@@ -1,6 +1,6 @@
 # W2 身份目录接 member 表 —— 迁移方案
 
-- 状态：**方案待确认，未实施**（截至 2026-12-31，代码仍为 `InMemoryAuthRepository`）
+- 状态：**已按方案 A 实施（2026-12-31，D1—D3 已确认）**：`member.openid` 迁移、L4 `04-auth.sql`、`PrismaAuthRepository`、`AUTH_DIRECTORY`/`AUTH_DEV_LOGIN` 开关、测试与文档均已落地，`npm run verify` 全绿；剩余为存量 openid 回填（§5 步骤 4）与已有数据卷手工执行 L4（§5 步骤 3）。
 - 关联：`docs/W2登录与租户上下文交付状态.md` 第 4 节待办第 1 条；`docs/四层迁移与RLS执行步骤.md`
 - 目标：把登录身份目录从内存 `InMemoryAuthRepository` 换成真实 PostgreSQL `member` 表，**不削弱现有 RLS 隔离**，`AuthService` 与 HTTP 接口保持兼容。
 

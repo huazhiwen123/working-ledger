@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI 测试库初始化：按文件名顺序执行角色 → 结构 → RLS → 触发器
+# CI 测试库初始化：按文件名顺序执行角色 → 结构 → RLS → 触发器 → L4 认证函数
 set -euo pipefail
 export PGPASSWORD="${PGPASSWORD:-postgres}"
 PSQL="psql -h localhost -U postgres -d wl_test -v ON_ERROR_STOP=1"
@@ -14,3 +14,5 @@ npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
 
 $PSQL -f infra/pg/init/02-rls.sql
 $PSQL -f infra/pg/init/03-triggers.sql
+# L4 认证查询层（owner=postgres；函数创建后自检 owner/SECURITY DEFINER/授权）
+$PSQL -f infra/pg/init/04-auth.sql

@@ -10,7 +10,7 @@ import { InMemorySessionStore, SESSION_STORE, type SessionStore } from "../../co
 import { issueTicket } from "../../common/session-ticket.js";
 import { currentContext } from "../../common/tenant-context.js";
 import { AUTH_ERRORS } from "./errors.js";
-import { InMemoryAuthRepository, type IdentityRecord } from "./auth.repository.js";
+import { AUTH_REPOSITORY, type AuthRepository, type IdentityRecord } from "./auth.repository.js";
 import type { CreateSessionDto, SessionResponseDto, WechatLoginDto } from "./dto/session.dto.js";
 
 export const SESSION_TTL_SECONDS = 8 * 3600;
@@ -18,13 +18,17 @@ export const SESSION_TTL_SECONDS = 8 * 3600;
 @Injectable()
 export class AuthService {
   constructor(
-    @Inject(InMemoryAuthRepository) private readonly repo: InMemoryAuthRepository,
+    @Inject(AUTH_REPOSITORY) private readonly repo: AuthRepository,
     @Optional() @Inject(SESSION_STORE) private readonly sessions: SessionStore = new InMemorySessionStore(),
     @Optional() @Inject(WECHAT_PORT) private readonly wechat: WechatPort = new WxPayFake(),
   ) {}
 
-  /** tenantId 只由服务端身份目录映射进 token，绝不取 body/query/header（T-12）。 */
+  /**
+   * 开发登录入口（按 userId 直发会话，无凭证校验）：AUTH_DEV_LOGIN 默认关闭，关闭时返回 404 隐藏接口。
+   * tenantId 只由服务端身份目录映射进 token，绝不取 body/query/header（T-12）。
+   */
   async createSession(dto: CreateSessionDto): Promise<SessionResponseDto> {
+    if (!loadConfig(process.env).AUTH_DEV_LOGIN) throw new AppError("RESOURCE_NOT_FOUND", 404);
     const identity = await this.repo.findIdentity(dto.userId);
     if (!identity) throw new AppError(AUTH_ERRORS.NO_IDENTITY, 401);
     return this.issue(identity);
@@ -94,5 +98,3 @@ export class AuthService {
 export function expandPerms(roles: readonly RoleCode[]): string[] {
   return roles.flatMap((r) => [...(ROLE_PERMS[r] ?? [])]);
 }
-
-export { InMemoryAuthRepository };

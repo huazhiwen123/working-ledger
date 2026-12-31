@@ -71,6 +71,8 @@ model member {
   tenant_id    String   @db.Uuid
   user_id      String   @db.Uuid
   phone_masked String
+  /// 微信 openid（W2 登录映射）；部分唯一索引 ux_member_openid_active 见迁移 20261231163000_member_openid
+  openid       String?
   role_codes   String[]
   status       String   @default("ACTIVE")
   created_at   DateTime @default(now())

@@ -14,7 +14,7 @@ services:
       interval: 20s
       timeout: 3s
       retries: 5
-      start_period: 60s               # 入口先跑 L1—L3 迁移再起进程
+      start_period: 60s               # 入口先跑 L1—L3 迁移再起进程（L4 认证函数由 pg initdb 建）
     logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } }
 
   pg:
@@ -30,6 +30,8 @@ services:
       # RLS 与触发器须在 Prisma 建表之后执行（L1→L2→L3，见表 6-1），由 api 容器入口完成
       - ./pg/init/01-roles.sql:/opt/wl/01-roles.sql:ro
       - ./pg/init/00-init-roles.sql:/docker-entrypoint-initdb.d/00-init-roles.sql:ro
+      # L4 认证查询层：owner=postgres 的 SECURITY DEFINER 函数（plpgsql 延迟解析表名，可先于 L1 建表）
+      - ./pg/init/04-auth.sql:/docker-entrypoint-initdb.d/01-auth.sql:ro
     expose: ["5432"]                  # 绝不写 ports: 5432:5432
     restart: unless-stopped
     healthcheck:

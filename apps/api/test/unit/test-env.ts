@@ -13,5 +13,8 @@ export function installTestEnv(): void {
     JWT_SECRET: TEST_JWT_SECRET,
     WECHAT_APPID: "wx unittest",
     PII_HMAC_KEY: TEST_PII_KEY,
+    // 单测走内存身份目录 + 允许开发登录入口；prod 校验与默认关闭见 w2-session 用例
+    AUTH_DIRECTORY: "memory",
+    AUTH_DEV_LOGIN: "true",
   });
 }

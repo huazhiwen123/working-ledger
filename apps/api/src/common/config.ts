@@ -20,6 +20,10 @@ const Env = z.object({
   WECHAT_PAY_MCHID: z.string().optional(),
   PII_HMAC_KEY: z.string().min(32), // 盲索引用，禁止与 JWT_SECRET 复用
   AI_MONTHLY_CAP_CNY: z.coerce.number().default(300),
+  // W2 身份目录：db（member 表，prod 唯一允许）| memory（仅本地单测）
+  AUTH_DIRECTORY: z.enum(["db", "memory"]).default("db"),
+  // 开发登录入口 POST /v1/auth/session：默认关闭（404）；仅 local/test 可开，prod 置 true 启动即失败
+  AUTH_DEV_LOGIN: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
 });
 
 export type AppConfig = z.infer<typeof Env>;
@@ -38,6 +42,12 @@ export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
   }
   if (parsed.data.NODE_ENV === "prod" && !parsed.data.WECHAT_APPSECRET) {
     throw new Error("CONFIG_INVALID: prod 环境必须配置 WECHAT_APPSECRET");
+  }
+  if (parsed.data.NODE_ENV === "prod" && parsed.data.AUTH_DIRECTORY !== "db") {
+    throw new Error("CONFIG_INVALID: prod 环境 AUTH_DIRECTORY 必须为 db");
+  }
+  if (parsed.data.NODE_ENV === "prod" && parsed.data.AUTH_DEV_LOGIN) {
+    throw new Error("CONFIG_INVALID: prod 环境禁止开启 AUTH_DEV_LOGIN");
   }
   return parsed.data;
 }

@@ -4,8 +4,7 @@ import { NestFactory } from "@nestjs/core";
 import type { INestApplication } from "@nestjs/common";
 import { RoleCode } from "@wl/shared";
 import { AppModule } from "../../src/app.module.js";
-import { InMemoryAuthRepository } from "../../src/modules/auth/auth.repository.js";
-import { assertRealPostgres, db, makeTenant, makeTimesheet } from "./helpers.js";
+import { assertRealPostgres, db, makeMember, makeTenant, makeTimesheet, setTenantStatus } from "./helpers.js";
 
 let app: INestApplication | undefined;
 let baseUrl = "";
@@ -13,6 +12,11 @@ let tenantA = "";
 let tenantB = "";
 let itemA = "";
 let itemB = "";
+const USER_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const USER_IND = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const USER_B = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const USER_DISABLED = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const USER_SUSPENDED = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 
 async function call(
   path: string,
@@ -56,10 +60,14 @@ beforeAll(async () => {
   tenantB = await makeTenant("工厂B");
   itemA = (await makeTimesheet(tenantA)).itemId;
   itemB = (await makeTimesheet(tenantB)).itemId;
-  const repo = app.get(InMemoryAuthRepository);
-  repo.register({ userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", tenantId: tenantA, roles: [RoleCode.FACTORY_ADMIN], openId: "fake-openid-code-a" });
-  repo.register({ userId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", tenantId: tenantA, roles: [RoleCode.INDIVIDUAL], openId: "fake-openid-code-ind" });
-  repo.register({ userId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", tenantId: tenantB, roles: [RoleCode.FACTORY_ADMIN], openId: "fake-openid-code-b" });
+  // 身份目录走真实 member 表（AUTH_DIRECTORY 默认 db，经 L4 认证函数登录）
+  await makeMember(tenantA, { userId: USER_A, openid: "fake-openid-code-a", roles: [RoleCode.FACTORY_ADMIN] });
+  await makeMember(tenantA, { userId: USER_IND, openid: "fake-openid-code-ind", roles: [RoleCode.INDIVIDUAL] });
+  await makeMember(tenantB, { userId: USER_B, openid: "fake-openid-code-b", roles: [RoleCode.FACTORY_ADMIN] });
+  await makeMember(tenantA, { userId: USER_DISABLED, openid: "fake-openid-code-disabled", status: "DISABLED" });
+  const tenantSuspended = await makeTenant("停用工厂");
+  await setTenantStatus(tenantSuspended, "SUSPENDED");
+  await makeMember(tenantSuspended, { userId: USER_SUSPENDED, openid: "fake-openid-code-suspended" });
   await app.listen(0, "127.0.0.1");
   baseUrl = await app.getUrl();
 });
@@ -131,5 +139,37 @@ describe("W2 越权、CSRF 与登出（真实 PG）", () => {
     const after = await call("/v1/auth/me", { cookie: admin.cookie });
     expect(after.status).toBe(401);
     expect(after.json["code"]).toBe("AUTH_REVOKED");
+  });
+});
+
+describe("W2 身份目录接 member 表（L4 认证函数，真实 PG）", () => {
+  it("停用成员与停用租户的 openId 登录一律 401 AUTH_REQUIRED（不泄漏原因）", async () => {
+    for (const code of ["disabled", "suspended"]) {
+      const res = await call("/v1/auth/wechat", { method: "POST", body: { code } });
+      expect(res.status).toBe(401);
+      expect(res.json["code"]).toBe("AUTH_REQUIRED");
+    }
+  });
+
+  it("无租户上下文时 app_business 直接 SELECT member 仍为 0 行（RLS 未被绕过）", async () => {
+    const rows = await db().$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS n FROM member`;
+    expect(Number(rows[0]?.n)).toBe(0);
+  });
+
+  it("L4 函数只返回约定的 4 列（无 PII）；注入参数返回 0 行", async () => {
+    const rows = await db().$queryRaw<Array<Record<string, unknown>>>`
+      SELECT * FROM auth_lookup_member_by_openid(${"fake-openid-code-a"})`;
+    expect(rows.length).toBe(1);
+    expect(Object.keys(rows[0] ?? {}).sort()).toEqual(["role_codes", "tenant_id", "tenant_status", "user_id"]);
+    expect(rows[0]?.["tenant_id"]).toBe(tenantA);
+    expect(rows[0]?.["tenant_status"]).toBe("TRIAL");
+    const injected = await db().$queryRaw<Array<Record<string, unknown>>>`
+      SELECT * FROM auth_lookup_member_by_openid(${"' OR 1=1 --"})`;
+    expect(injected.length).toBe(0);
+  });
+
+  it("开发登录入口默认关闭：POST /v1/auth/session 返回 404", async () => {
+    const res = await call("/v1/auth/session", { method: "POST", body: { userId: USER_A } });
+    expect(res.status).toBe(404);
   });
 });

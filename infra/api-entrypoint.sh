@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# infra/api-entrypoint.sh —— api 容器入口：等 PG 就绪 → 四层迁移的 L1/L2/L3 → 启动 API
-# L0（角色）由 pg 容器首启执行 infra/pg/init/00-init-roles.sql → 01-roles.sql 完成。
+# infra/api-entrypoint.sh —— api 容器入口：等 PG 就绪 → 迁移 L1/L2/L3 → 启动 API
+# L0（角色）与 L4（认证查询函数，owner=postgres）由 pg 容器首启执行 00-init-roles.sql → 01-roles.sql / 04-auth.sql 完成；
+# 已有数据卷不会重跑 initdb，升级时需手工以 postgres 执行一次 infra/pg/init/04-auth.sql。
 # 迁移用 app_migrator（MIGRATE_DATABASE_URL，仅本脚本使用）；运行时用 app_business（DATABASE_URL，受 RLS）。
 set -euo pipefail
 
@@ -23,5 +24,5 @@ psql "$PSQL_URL" -v ON_ERROR_STOP=1 -q -f infra/pg/init/02-rls.sql
 echo "[entrypoint] L3: 03-triggers.sql"
 psql "$PSQL_URL" -v ON_ERROR_STOP=1 -q -f infra/pg/init/03-triggers.sql
 
-echo "[entrypoint] 启动 API（NODE_ENV=${NODE_ENV:-prod}，PORT=${PORT:-3000}）"
+echo "[entrypoint] 启动 API（NODE_ENV=${NODE_ENV:-prod}，PORT=${PORT:-3000}，AUTH_DIRECTORY=${AUTH_DIRECTORY:-db}）"
 exec node dist/api/main.js

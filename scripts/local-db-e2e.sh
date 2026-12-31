@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/local-db-e2e.sh —— 一键：临时空库 → 四层迁移 → RLS 越权门禁 → 自动清理
+# scripts/local-db-e2e.sh —— 一键：临时空库 → 五层迁移（L0—L4）→ RLS 越权门禁 → 自动清理
 # 用法：npm run db:init:test:local
 # 可选环境变量：
 #   WL_RUNNER      docker（默认，宿主只需 Docker，Windows 用这个）| host（宿主已有 node+npm+psql，CI 用这个）
@@ -115,18 +115,18 @@ if [ "$RUNNER" = "docker" ]; then
   fi
 fi
 
-# 6) 建库 + 四层迁移（角色 → 迁移建表 → RLS → 触发器）
+# 6) 建库 + 五层迁移（角色 → 迁移建表 → RLS → 触发器 → L4 认证函数）
 MIGRATOR_URL="postgresql://app_migrator:test_migrator_only@localhost:${DB_PORT}/wl_test?schema=public"
 BUSINESS_URL="postgresql://app_business:test_business_only@localhost:${DB_PORT}/wl_test?schema=public"
 
 echo "== 建空库 wl_test"
 run_cmd env PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -q -c 'CREATE DATABASE wl_test'
 
-echo "== 四层迁移（infra/db-init-test.sh）"
+echo "== 五层迁移（infra/db-init-test.sh）"
 run_cmd env PGPASSWORD=postgres DATABASE_URL="$MIGRATOR_URL" bash infra/db-init-test.sh
 
 # 7) 用刚建好的库跑 RLS 越权门禁（真实 PostgreSQL，禁止 mock）
 echo "== 越权门禁（npm run test:rls）"
 run_cmd env TEST_DATABASE_URL="$BUSINESS_URL" npm run -s test:rls
 
-echo "== 通过：四层迁移 + RLS 门禁全绿（库 $PG_IMAGE / 临时实例已清理）"
+echo "== 通过：五层迁移 + RLS 门禁全绿（库 $PG_IMAGE / 临时实例已清理）"

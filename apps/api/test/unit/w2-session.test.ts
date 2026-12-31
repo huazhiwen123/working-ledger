@@ -10,7 +10,7 @@ import { InMemorySessionStore } from "../../src/common/session-store.js";
 import { issueTicket, verifyTicket } from "../../src/common/session-ticket.js";
 import { currentContext, runWithContext, type RequestContext } from "../../src/common/tenant-context.js";
 import { AuthService, expandPerms, SESSION_TTL_SECONDS } from "../../src/modules/auth/auth.service.js";
-import { InMemoryAuthRepository } from "../../src/modules/auth/auth.repository.js";
+import { InMemoryAuthRepository, toIdentity, type AuthLookupRow } from "../../src/modules/auth/auth.repository.js";
 import { installTestEnv, TEST_JWT_SECRET } from "./test-env.js";
 
 const TENANT_A = "11111111-1111-4111-8111-111111111111";
@@ -99,6 +99,44 @@ describe("W2 登录与 Cookie 会话", () => {
       code: "AUTH_REQUIRED",
       httpStatus: 401,
     });
+  });
+
+  it("AUTH_DEV_LOGIN 关闭时开发登录入口返回 404 RESOURCE_NOT_FOUND", async () => {
+    const { svc } = setup();
+    const prev = process.env.AUTH_DEV_LOGIN;
+    process.env.AUTH_DEV_LOGIN = "false";
+    try {
+      await expect(svc.createSession({ userId: USER_1 })).rejects.toMatchObject({
+        code: "RESOURCE_NOT_FOUND",
+        httpStatus: 404,
+      });
+    } finally {
+      process.env.AUTH_DEV_LOGIN = prev ?? "true";
+    }
+  });
+});
+
+describe("W2 身份目录行映射（toIdentity，方案 A）", () => {
+  const row = (over: Partial<AuthLookupRow> = {}): AuthLookupRow => ({
+    tenant_id: TENANT_A,
+    user_id: USER_1,
+    role_codes: [RoleCode.FACTORY_ADMIN],
+    tenant_status: "ACTIVE",
+    ...over,
+  });
+
+  it("仅 1 行且租户 TRIAL/ACTIVE 才放行；0 行/多行/租户停用一律 null", () => {
+    expect(toIdentity([])).toBeNull();
+    expect(toIdentity([row(), row()])).toBeNull();
+    expect(toIdentity([row({ tenant_status: "SUSPENDED" })])).toBeNull();
+    expect(toIdentity([row({ tenant_status: "CLOSED" })])).toBeNull();
+    expect(toIdentity([row({ tenant_status: "TRIAL" })])?.tenantId).toBe(TENANT_A);
+  });
+
+  it("角色白名单过滤：未知角色丢弃，全部非法得空集（默认拒绝）", () => {
+    expect(toIdentity([row({ role_codes: [RoleCode.OPERATOR, "ghost_role"] })])?.roles).toEqual([RoleCode.OPERATOR]);
+    expect(toIdentity([row({ role_codes: ["ghost_role"] })])?.roles).toEqual([]);
+    expect(toIdentity([row({ role_codes: null })])?.roles).toEqual([]);
   });
 });
 

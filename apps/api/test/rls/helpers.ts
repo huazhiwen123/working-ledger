@@ -55,6 +55,33 @@ export async function makeTimesheet(tenantId: string): Promise<{ itemId: string;
   return { itemId, supplierId };
 }
 
+/** 在租户上下文内插入 member（受 RLS 约束，不绕过）；openid 供 W2 登录映射。 */
+export async function makeMember(
+  tenantId: string,
+  input: { userId?: string; openid?: string; roles?: RoleCode[]; status?: string } = {},
+): Promise<string> {
+  const id = randomUUID();
+  const userId = input.userId ?? randomUUID();
+  const roles = (input.roles ?? [RoleCode.FACTORY_ADMIN]).join(",");
+  const status = input.status ?? "ACTIVE";
+  const phone = `139****${id.slice(0, 8)}`;
+  await db().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
+    await tx.$queryRaw`INSERT INTO member (id, tenant_id, user_id, phone_masked, openid, role_codes, status)
+      VALUES (${id}::uuid, ${tenantId}::uuid, ${userId}::uuid, ${phone}, ${input.openid ?? null},
+              string_to_array(${roles}, ','), ${status})`;
+  });
+  return id;
+}
+
+/** 在租户上下文内改租户状态（如 SUSPENDED），用于登录拒绝用例。 */
+export async function setTenantStatus(tenantId: string, status: string): Promise<void> {
+  await db().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
+    await tx.$queryRaw`UPDATE tenant SET status = ${status}::text::"TenantStatus" WHERE id = ${tenantId}::uuid`;
+  });
+}
+
 export function ticketFor(tenantId: string, roles: RoleCode[] = [RoleCode.FACTORY_ADMIN]): string {
   return issueTicket(
     { tenantId, userId: randomUUID(), roles, sessionId: randomUUID() },
