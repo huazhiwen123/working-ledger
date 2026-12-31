@@ -1,6 +1,6 @@
 # apps/mini —— 微信小程序端（uni-app Vue3）
 
-- 当前状态：**已引入 uni-app 依赖并锁定版本**（W0 第 3 项技术侧留证）；页面与构建配置在 W2/W11 补齐，`src/` 现仅有 `.gitkeep` 占位。
+- 当前状态：**已引入 uni-app 依赖并锁定版本**（W0 第 3 项技术侧留证）；W2 已落登录页骨架（`src/pages/login/index.vue`）与会话/请求工具（`src/platform/{session,request}.ts`），`src/main.ts`、`App.vue`、`pages.json`、`manifest.json`、`vite.config.ts` 留 W11 补齐。
 - 依赖锁定（`package.json`，全部为 DCloud 官方 npm 包 + 开源依赖，无插件市场插件）：
 
 | 包 | 版本 | 许可 |

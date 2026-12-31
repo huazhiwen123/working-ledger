@@ -15,6 +15,8 @@ const Env = z.object({
   S3_BUCKET_PRIVATE: z.string().min(1),
   JWT_SECRET: z.string().min(32),
   WECHAT_APPID: z.string().startsWith("wx"),
+  // 小程序 AppSecret：本地/测试可缺省（走 fake 端口），prod 必须配置
+  WECHAT_APPSECRET: z.string().min(1).optional(),
   WECHAT_PAY_MCHID: z.string().optional(),
   PII_HMAC_KEY: z.string().min(32), // 盲索引用，禁止与 JWT_SECRET 复用
   AI_MONTHLY_CAP_CNY: z.coerce.number().default(300),
@@ -33,6 +35,9 @@ export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
   }
   if (parsed.data.NODE_ENV === "prod" && parsed.data.DATABASE_URL.includes("localhost")) {
     throw new Error("CONFIG_INVALID: prod 环境不允许指向 localhost");
+  }
+  if (parsed.data.NODE_ENV === "prod" && !parsed.data.WECHAT_APPSECRET) {
+    throw new Error("CONFIG_INVALID: prod 环境必须配置 WECHAT_APPSECRET");
   }
   return parsed.data;
 }

@@ -22,6 +22,7 @@ import { TimesheetModule } from "./modules/timesheet/timesheet.module.js";
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(AuthMiddleware).exclude("health", "v1/auth/session").forRoutes("*");
+    // 登录入口免认证：账号登录（session）与小程序 code2Session 登录（wechat）
+    consumer.apply(AuthMiddleware).exclude("health", "v1/auth/session", "v1/auth/wechat").forRoutes("*");
   }
 }

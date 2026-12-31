@@ -30,6 +30,7 @@
 | `apps/api/src/modules/{auth,timesheet}/*` | P4 六文件骨架；五道请求链、@Perm 权限码、归属校验 | 规范 P4 / P6 |
 | `apps/api/test/{unit,rls}/*` | 应用层 22 条单测 + 真实 PG 越权矩阵 T-01—T-18 | 报告 13.2 / 表 9-2 |
 | `docs/W1业务模块交付与门禁状态.md` | W1 落盘清单、门禁结果、口径差异与环境阻塞 | 本批实测 |
+| `docs/W2登录与租户上下文交付状态.md` | W2 登录（Cookie / code2Session）、CSRF、权限码交付状态与待办（2026-12-31 应用层落地） | 12周验收表 W2 |
 | `docs/四层迁移与RLS执行步骤.md` | 四层迁移（L0—L3）与 RLS 门禁的完整执行步骤、自检 SQL、自动触发与排错 | 表 6-1 / 代码 5-8 |
 | `docs/W0留证与验收.md` | W0 五项留证状态、初验结论（未通过）、复验条件与复验包（`npm run w0:check`）；**2026-12-31 起五项暂缓留空（公司主体未注册），注册后补齐** | 12周验收表 W0 |
 | `THIRD_PARTY_NOTICES.md` | 第三方依赖许可清单（`npm run notices:gen` 生成） | W0 uni-app 许可核查 |
