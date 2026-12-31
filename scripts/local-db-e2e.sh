@@ -4,7 +4,7 @@
 # 可选环境变量：
 #   WL_RUNNER      docker（默认，宿主只需 Docker，Windows 用这个）| host（宿主已有 node+npm+psql，CI 用这个）
 #   PG_IMAGE       PostgreSQL 镜像；默认自动选本机已有镜像（优先 postgres:15，其次 postgres:17-alpine），都没有则拉 postgres:15
-#   RUNNER_IMAGE   docker 模式的测试运行镜像；默认 wl-node:20，不存在则用 infra/test/Dockerfile 构建
+#   RUNNER_IMAGE   docker 模式的测试运行镜像；默认 wl-node:24，不存在则用 infra/test/Dockerfile 构建
 #   DEPS_VOLUME    docker 模式的依赖卷；默认 wl_node_modules（首次为空时自动 npm ci）
 #   SKIP_INSTALL   docker 模式下置 1 时缺依赖直接报错，不自动 npm ci
 set -euo pipefail
@@ -48,7 +48,7 @@ echo "== 运行方式：$RUNNER；PostgreSQL 镜像：$PG_IMAGE"
 
 # 2) docker 模式：准备测试运行镜像（node + bash + psql + openssl）与依赖卷
 if [ "$RUNNER" = "docker" ]; then
-  RUNNER_IMAGE="${RUNNER_IMAGE:-wl-node:20}"
+  RUNNER_IMAGE="${RUNNER_IMAGE:-wl-node:24}"
   if ! docker image inspect "$RUNNER_IMAGE" >/dev/null 2>&1; then
     echo "== 构建测试运行镜像 $RUNNER_IMAGE（infra/test/Dockerfile）"
     docker build -t "$RUNNER_IMAGE" -f "$ROOT_DOCKER/infra/test/Dockerfile" "$ROOT_DOCKER/infra/test" >/dev/null

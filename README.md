@@ -2,7 +2,7 @@
 
 - 生成日期：2026-12-30
 - 上游依据：《平台技术架构与AI协作规范（V2.0·VS Code工程版）》（含 12 处口径修订 + 4 处补注）、《平台开发报告（V2.0·初创精益版）》（已补注重建）
-- 仓库名：`working-ledger`；Node `>=20.11 <21`；TypeScript 5.4.5；npm workspaces
+- 仓库名：`working-ledger`；Node `>=24 <25`（CI 固定 Node 24；本地验证用 Node 24）；TypeScript 5.4.5；npm workspaces
 - 定位：**可直接落库开工的初始化骨架**。承重代码、RLS 策略、触发器、门禁均为 V2.0 原文；7 个适配器端口的 `port / real / fake` 三件套已补齐；W1 已落盘共享层、租户隔离与权限承重代码、`auth` / `timesheet` 模块骨架及 22 条单测与 T-01—T-18 越权用例，W2—W12 业务功能按 P0—P16 提示词继续生成。
 
 ## 与 V2.0 的两处对齐说明

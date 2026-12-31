@@ -97,7 +97,7 @@ git push -u origin main
 | 拉取 `postgres:15` 超时/失败 | Docker Hub 网络抖动 | 重跑该 job；或临时把 `PG_IMAGE` 换成 `postgres:17-alpine`（行为已验证一致，但 CI 口径仍应回到 15） |
 | 第 4 步 `git diff --exit-code` 非空 | `packages/sdk` 生成物与源码不一致 | 本地跑 `npm run sdk:gen`，把变更提交后再推 |
 | 第 3 步 `临时 PostgreSQL 启动失败（端口 …）` | runner 上 20000—40000 端口全被占（极少见） | 重跑；仍失败则排查 runner 端口占用 |
-| `npm ci` 阶段 EBADENGINE | 本机 Node 22 装依赖的警告 | CI 固定 Node 20，不影响；本机忽略即可 |
+| `npm ci` 阶段 EBADENGINE | 本机 Node 版本不在 `>=24 <25` 范围内 | CI 固定 Node 24，不影响；本机请改用 Node 24（或忽略该警告） |
 
 ## 5. 推上去之后的两条约定
 

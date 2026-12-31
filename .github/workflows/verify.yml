@@ -12,13 +12,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
-        with: { node-version: "20", cache: "npm" }
+        with: { node-version: "24", cache: "npm" }
       - run: npm ci
       - run: command -v psql || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
       - name: npm run verify（含自起临时空库：四层迁移 + 越权门禁）
         run: npm run verify
         env:
-          WL_RUNNER: host       # CI 宿主已有 node 20 + psql，复用 setup-node 装好的依赖
+          WL_RUNNER: host       # CI 宿主已有 node 24 + psql，复用 setup-node 装好的依赖
           PG_IMAGE: postgres:15
       - run: npm run -s sdk:gen && git diff --exit-code packages/sdk
         # 生成物与源码不一致 → 失败（防止手改生成物）
