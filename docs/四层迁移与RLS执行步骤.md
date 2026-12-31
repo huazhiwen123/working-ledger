@@ -12,7 +12,7 @@
 | L1 结构 | `npx prisma migrate deploy --schema apps/api/prisma/schema.prisma` | 应用 `apps/api/prisma/migrations/20261231103000_init`，建 13 张业务表 + 5 枚举 + 复合外键 | `app_migrator` |
 | L2 策略 | `infra/pg/init/02-rls.sql` | 13 张业务表全部 `ENABLE + FORCE ROW LEVEL SECURITY` 并建隔离策略（`_prisma_migrations` 豁免） | 超级用户 |
 | L3 逻辑 | `infra/pg/init/03-triggers.sql` | 3 个触发器（净额红线 / 薪资字段拦截 / 审计哈希链）+ 幂等唯一索引 + `REVOKE UPDATE, DELETE` | 超级用户 |
-| 门禁 | `npm run test:rls` | 用 `app_business` 连接真实 PostgreSQL 跑 T-01—T-18 共 16 条越权用例 | `app_business` |
+| 门禁 | `npm run test:rls` | 用 `app_business` 连接真实 PostgreSQL 跑 T-01—T-18 共 16 条越权用例；未设 `TEST_DATABASE_URL` 时自动起临时库先跑四层（`scripts/rls-gate.sh`） | `app_business` |
 
 ## 1. 前置条件
 
@@ -153,9 +153,12 @@ run wl-node:24 env \
 
 ## 5. 自动触发（不需要手动跑）
 
-- **CI**：`.github/workflows/verify.yml` 在 `push`（main）、`pull_request`、`workflow_dispatch` 以及每日定时（`schedule`，北京时间 02:00）自动执行 `npm run verify`，其中第 4 步就是 `db:init:test:local`（临时空库 → 四层迁移 → `test:rls` 16 条 → 删实例）。任何一次推送都会跑，失败即红。
-- **本地**：`npm run verify` 自带 RLS 门禁；想单独跑就 `npm run db:init:test:local`（它会自建临时库，无需预先准备数据库）。
-- `npm run test:rls` 本身是「对已有测试库跑用例」，需要配合 `TEST_DATABASE_URL`，一般不用单独手动调用。
+- **CI 主流水线**：`.github/workflows/verify.yml` 在 `push`（main）、`pull_request`、`workflow_dispatch` 以及每日定时（`schedule`，北京时间 02:00）自动执行 `npm run verify`，其中第 4 步就是 `db:init:test:local`（临时空库 → 四层迁移 → `test:rls` 16 条 → 删实例）。任何一次推送都会跑，失败即红。
+- **CI 独立门禁**：`.github/workflows/rls-gate.yml`（`rls-gate`）在同样四种触发下单独跑 `npm run test:rls`（临时空库 → 四层迁移 → 越权门禁），Actions 页面可直接看到独立的 RLS 门禁结果。
+- **本地**：`npm run test:rls` 已改为自动触发入口（`scripts/rls-gate.sh`）：
+  - 未设置 `TEST_DATABASE_URL`：自动走 `scripts/local-db-e2e.sh` 起临时空库 → 四层迁移 → 16 条用例 → 清理，一条命令即可，无需手工建库或预置连接串；
+  - 已设置 `TEST_DATABASE_URL`（由 `local-db-e2e.sh`、CI 或手工指定）：直接对该库跑 vitest 用例。
+  - 想只跑「四层 + 门禁」也可以 `npm run db:init:test:local`；跑全量门禁用 `npm run verify`。
 
 ## 6. 常见错误与处理
 
@@ -168,6 +171,6 @@ run wl-node:24 env \
 | L2 自检 `DO` 块抛异常 | 有表漏 `ENABLE/FORCE RLS` 或漏策略 | 看异常消息里的表名，检查是否新增表未加入 `02-rls.sql` |
 | `psql: ... :"migrator_password" not defined` | 直接用 psql 跑 `01-roles.sql` 未传 `-v` 变量 | 按 L0 命令补 `-v migrator_password=... -v business_password=... -v readonly_password=...` |
 | `invalid URI query parameter: "schema"`（entrypoint 的 psql） | libpq 不认 Prisma 的 `?schema=public` | psql 连接串去掉查询参数（entrypoint 已处理；手工命令同理） |
-| 宿主 `npm run test:rls` 报 `RLS_TEST_DB_UNAVAILABLE`（Windows） | WDAC 拦截 Prisma 原生引擎 | 用 `WL_RUNNER=docker` 或 CI 跑（Linux 容器内不受影响） |
+| 宿主 `npm run test:rls` 报 `RLS_TEST_DB_UNAVAILABLE`（Windows） | WDAC 拦截 Prisma 原生引擎（旧行为：宿主直连已有库） | 用默认 `WL_RUNNER=docker` 跑（`npm run test:rls` 自动走容器，已实测通过）或 CI |
 | `npm run db:init:test:local` 报 Docker 未就绪 | Docker Desktop 未启动 | 启动 Docker 后重跑，或 CI 用 `WL_RUNNER=host` |
 | 拉 `postgres:15` 卡住 | Docker Hub 网络慢 | 换镜像源或预拉本地；脚本会优先使用本机已有镜像 |

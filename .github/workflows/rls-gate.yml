@@ -1,0 +1,26 @@
+# .github/workflows/rls-gate.yml —— RLS 越权门禁独立自动触发
+# 2026-12-31：把 RLS 门禁（四层迁移 + T-01—T-18 共 16 条越权用例）拆成独立 workflow，
+# 在 push / pull_request / workflow_dispatch / 每日定时（北京时间 02:00）自动跑，无需手动触发。
+# 本地等价：npm run test:rls（未设 TEST_DATABASE_URL 时自动起临时空库跑四层 + 门禁）。
+name: rls-gate
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 18 * * *"
+
+jobs:
+  rls-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "24", cache: "npm" }
+      - run: npm ci
+      - run: command -v psql || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
+      - name: npm run test:rls（临时空库 → 四层迁移 → 越权门禁 16 条）
+        run: npm run test:rls
+        env:
+          WL_RUNNER: host
+          PG_IMAGE: postgres:15

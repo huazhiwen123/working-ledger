@@ -66,7 +66,7 @@ npm run verify                    # typecheck → lint → test → db:init:test
 
 当前结果（2026-12-31，Linux 容器 + 真实 PostgreSQL 实测）：`npm run verify` 五道门禁全绿 — `typecheck` ✅、`lint` ✅（0 errors / 0 warnings）、`test` ✅（6 文件 / 22 用例）、`test:rls` ✅（1 文件 / 16 用例，T-01—T-18）、`depcruise` ✅（77 modules / 173 dependencies / 0 violations）。
 
-> 宿主机为 Windows：本机应用控制策略拦截 Prisma 原生引擎（`query_engine-windows.dll.node` / `schema-engine-windows.exe`），`npm run test:rls` 在宿主直接跑会如实失败（不 mock、不跳过），须在 Linux 容器 / CI 执行（`TEST_DATABASE_URL` 可覆盖测试库地址）。本轮所做修复与复跑命令见 `docs/W1业务模块交付与门禁状态.md` 第 3、5 节。
+> 宿主机为 Windows：本机应用控制策略拦截 Prisma 原生引擎（`query_engine-windows.dll.node` / `schema-engine-windows.exe`），宿主直连数据库跑 RLS 用例会如实失败（不 mock、不跳过）。现 `npm run test:rls` 已改为自动触发入口（`scripts/rls-gate.sh`）：未设 `TEST_DATABASE_URL` 时自动走 `scripts/local-db-e2e.sh` 在 Linux 容器起临时空库跑四层迁移 + 16 条用例，也可直接跑 `npm run verify`；CI 由 `verify.yml` 与独立 `rls-gate.yml` 自动执行。本轮所做修复与复跑命令见 `docs/W1业务模块交付与门禁状态.md` 第 3、5 节与 `docs/四层迁移与RLS执行步骤.md`。
 
 ## 红线提醒
 

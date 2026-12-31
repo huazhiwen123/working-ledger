@@ -14,7 +14,7 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run --coverage",
     "test:unit": "vitest run",
-    "test:rls": "vitest run --config apps/api/test/rls/vitest.rls.config.ts",
+    "test:rls": "bash scripts/rls-gate.sh",
     "depcruise": "depcruise apps packages --config .dependency-cruiser.js",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run db:init:test:local && npm run depcruise",
     "db:init:test": "bash infra/db-init-test.sh",
