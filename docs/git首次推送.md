@@ -1,6 +1,6 @@
 # git 首次推送（Windows 本机 → GitHub）
 
-> 当前状态：`D:\WBdata\真工明账-工程初始化包` 已是 git 仓库，分支 `main`；`origin` 已配为 `git@github.com:huazhiwen/working-ledger.git`（SSH）；**尚未生成密钥、未 push**。
+> 当前状态：`D:\WBdata\真工明账-工程初始化包` 已是 git 仓库，分支 `main`；`origin` 为 `git@github.com:huazhiwen123/working-ledger.git`（SSH）；**已推送，Actions `verify` 第 4 次运行通过**（2026-12-31）。
 > 本文覆盖「首次把仓库推上去并确认 CI 实跑」这一段，后续日常开发流程不在此列。
 
 ## 1. 推送前三项确认
@@ -42,7 +42,7 @@ npm run verify
 
 ## 2. 在 GitHub 建空仓库
 
-- 仓库名已定为 `working-ledger`，所有者按本机用户名暂定为 `huazhiwen`（若你的 GitHub 账号/组织不同，按第 3 节用 `git remote set-url` 改地址即可）。
+- 仓库名已定为 `working-ledger`，所有者为 `huazhiwen123`（若你的 GitHub 账号/组织不同，按第 3 节用 `git remote set-url` 改地址即可）。
 - 网页 New repository：填 `working-ledger`，可见性按需，**不要勾选** Add README / .gitignore / License——本仓库已有同名文件，勾了首推会冲突。
 
 ## 3. 生成密钥、核对远端并推送
@@ -51,8 +51,8 @@ SSH 远端已经配好（2026-12-31）：
 
 ```bash
 git remote -v
-# origin  git@github.com:huazhiwen/working-ledger.git (fetch)
-# origin  git@github.com:huazhiwen/working-ledger.git (push)
+# origin  git@github.com:huazhiwen123/working-ledger.git (fetch)
+# origin  git@github.com:huazhiwen123/working-ledger.git (push)
 ```
 
 若 GitHub 账号不是 `huazhiwen`，先改地址（之后各步不变）：
