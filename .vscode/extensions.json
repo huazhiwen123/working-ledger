@@ -1,0 +1,10 @@
+{
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "Prisma.prisma",
+    "mtxr.sqltools",
+    "redhat.vscode-yaml",
+    "eamodio.gitlens"
+  ]
+}

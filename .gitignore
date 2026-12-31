@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.prod
+.env.*.local
+infra/secrets/*
+!infra/secrets/.gitkeep
+infra/nginx/certs/*
+!infra/nginx/certs/.gitkeep
+*.log
+.DS_Store
+*.tsbuildinfo

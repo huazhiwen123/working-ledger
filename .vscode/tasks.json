@@ -1,0 +1,9 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "verify", "type": "shell", "command": "npm run verify", "group": { "kind": "test", "isDefault": true }, "problemMatcher": [] },
+    { "label": "db:up", "type": "shell", "command": "docker compose -f infra/docker-compose.yml up -d", "problemMatcher": [] },
+    { "label": "db:init:test:local", "type": "shell", "command": "npm run db:init:test:local", "problemMatcher": [] },
+    { "label": "prompt:check", "type": "shell", "command": "npm run prompt:check", "problemMatcher": [] }
+  ]
+}

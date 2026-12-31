@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# CI 测试库初始化：按文件名顺序执行角色 → 结构 → RLS → 触发器
+set -euo pipefail
+export PGPASSWORD="${PGPASSWORD:-postgres}"
+PSQL="psql -h localhost -U postgres -d wl_test -v ON_ERROR_STOP=1"
+
+$PSQL -v migrator_password='test_migrator_only' \
+      -v business_password='test_business_only' \
+      -v readonly_password='test_readonly_only' \
+      -f infra/pg/init/01-roles.sql
+
+# L1 结构由 Prisma Migrate 生成（首次需 npx prisma migrate deploy）
+npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
+
+$PSQL -f infra/pg/init/02-rls.sql
+$PSQL -f infra/pg/init/03-triggers.sql

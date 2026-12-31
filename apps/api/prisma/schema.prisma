@@ -1,0 +1,276 @@
+// apps/api/prisma/schema.prisma
+// L1 结构唯一事实源（V2.0 表 6-1 / 表 6-4）。
+// RLS 策略与触发器在 infra/pg/init/02-rls.sql、03-triggers.sql，不进 Prisma。
+// 金额一律 bigint「分」；四类净额科目、两类付款方；禁止薪资/社保字段。
+// 所有子表声明 @@unique([tenant_id, id])，供 fk_tenant_scope 复合外键使用，
+// 防止 A 租户单据指向 B 租户工人（表 6-2 R7）。
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TenantStatus {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+
+enum BillingCategory {
+  SAAS_SUBSCRIPTION
+  RPO_SERVICE_FEE
+  TXN_DATA_FEE
+  PERSONAL_TOOL_FEE
+}
+
+enum PayerType {
+  FACTORY
+  INDIVIDUAL
+}
+
+enum DiffStatus {
+  OPEN
+  ACCEPTED
+  DISPUTED
+  RESOLVED
+}
+
+enum DisputeStatus {
+  OPEN
+  EVIDENCE
+  ESCALATED
+  CLOSED
+}
+
+/// 工厂租户、套餐、状态（RLS：按 id 隔离，p_tenant_self）
+model tenant {
+  id            String       @id @default(uuid()) @db.Uuid
+  name          String
+  plan_code     String
+  status        TenantStatus @default(TRIAL)
+  trial_ends_at DateTime?
+  created_at    DateTime     @default(now())
+  updated_at    DateTime     @updatedAt
+
+  members       member[]
+  suppliers     supplier[]
+  workers       worker[]
+  subscriptions subscription[]
+  ledgers       billing_ledger[]
+  audits        audit_log[]
+}
+
+/// 租户内成员与角色；(tenant_id, phone_masked) 唯一
+model member {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenant_id    String   @db.Uuid
+  user_id      String   @db.Uuid
+  phone_masked String
+  role_codes   String[]
+  status       String   @default("ACTIVE")
+  created_at   DateTime @default(now())
+
+  tenant tenant @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, phone_masked])
+  @@index([tenant_id])
+}
+
+/// 劳务供应商（非付款方）；(tenant_id, credit_code) 唯一
+model supplier {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenant_id   String   @db.Uuid
+  name        String
+  credit_code String
+  status      String   @default("ACTIVE")
+  created_at  DateTime @default(now())
+
+  tenant  tenant   @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  workers worker[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, credit_code])
+  @@index([tenant_id])
+}
+
+/// 工人档案：只存盲索引 + 掩码，不存证件原文；(tenant_id, supplier_id, pii_index) 唯一
+model worker {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenant_id   String   @db.Uuid
+  supplier_id String   @db.Uuid
+  pii_index   String   @db.VarChar(64) // HMAC(tenantId + supplierId + idNo)
+  name_masked String
+  id_last4    String   @db.VarChar(4)
+  status      String   @default("ACTIVE")
+  created_at  DateTime @default(now())
+
+  tenant     tenant             @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  supplier   supplier           @relation(fields: [tenant_id, supplier_id], references: [tenant_id, id], onDelete: Restrict)
+  attendance attendance_record[]
+  items      timesheet_item[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, supplier_id, pii_index])
+  @@index([tenant_id])
+}
+
+/// 考勤口径原始数据；(tenant_id, worker_id, work_date) 唯一
+model attendance_record {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenant_id       String   @db.Uuid
+  worker_id       String   @db.Uuid
+  work_date       DateTime @db.Date
+  shift_code      String
+  hours_half_step Int      // 0.5 小时整数步长
+  created_at      DateTime @default(now())
+
+  worker worker @relation(fields: [tenant_id, worker_id], references: [tenant_id, id], onDelete: Restrict)
+
+  @@unique([tenant_id, worker_id, work_date])
+  @@index([tenant_id, work_date])
+}
+
+/// 工时申报明细（单表 >500 万行或单月 >50 万行时按 period 分区，见表 6-3）
+model timesheet_item {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenant_id       String   @db.Uuid
+  worker_id       String   @db.Uuid
+  supplier_id     String   @db.Uuid
+  period          String   @db.VarChar(7) // YYYY-MM
+  work_date       DateTime @db.Date
+  hours_half_step Int
+  rate_cents      BigInt
+  amount_cents    BigInt
+  source_import_id String?  @db.Uuid
+  created_at      DateTime @default(now())
+
+  worker worker @relation(fields: [tenant_id, worker_id], references: [tenant_id, id], onDelete: Restrict)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, period])
+  @@index([tenant_id, supplier_id, period])
+}
+
+/// 比对规则（可配置；(tenant_id, code) 唯一）
+model recon_rule {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenant_id   String   @db.Uuid
+  code        String   // R-01—R-08
+  enabled     Boolean  @default(true)
+  config      Json
+  created_at  DateTime @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, code])
+  @@index([tenant_id])
+}
+
+/// 差异明细与处置状态
+model recon_diff {
+  id                String     @id @default(uuid()) @db.Uuid
+  tenant_id         String     @db.Uuid
+  item_id           String     @db.Uuid
+  rule_code         String
+  amount_delta_cents BigInt
+  status            DiffStatus @default(OPEN)
+  resolved_by       String?    @db.Uuid
+  resolved_at       DateTime?
+  created_at        DateTime   @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, status])
+}
+
+/// 争议单与证据、超期升级时间戳
+model dispute {
+  id            String        @id @default(uuid()) @db.Uuid
+  tenant_id     String        @db.Uuid
+  diff_id       String        @db.Uuid
+  status        DisputeStatus @default(OPEN)
+  evidence_refs String[]
+  escalate_at   DateTime?
+  created_at    DateTime      @default(now())
+  updated_at    DateTime      @updatedAt
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, status, escalate_at])
+}
+
+/// 订阅与账期；(tenant_id, period) 唯一；主动支付 + 手动续费
+model subscription {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenant_id      String   @db.Uuid
+  plan_code      String   // BASIC / STANDARD / PRO
+  period         String   @db.VarChar(7)
+  amount_cents   BigInt
+  prepay_ratio_bp Int     // 预收比例 >= 5000 (50%)
+  status         String   @default("PENDING")
+  paid_at        DateTime?
+  expires_at     DateTime?
+  created_at     DateTime @default(now())
+
+  tenant tenant @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, period])
+  @@index([tenant_id, status])
+}
+
+/// 净额台账（只增）：四类科目、两类付款方，触发器 assert_net_service_fee() 兜底
+model billing_ledger {
+  id              String          @id @default(uuid()) @db.Uuid
+  tenant_id       String          @db.Uuid
+  payer_type      PayerType
+  category        BillingCategory
+  amount_cents    BigInt
+  order_id        String?         @db.Uuid
+  source_event_id String?         @unique @db.VarChar(128)
+  occurred_at     DateTime        @default(now())
+  memo            String?
+
+  tenant tenant @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, occurred_at])
+}
+
+/// 审计哈希链（只增）：(tenant_id, hash) 唯一，禁止 UPDATE/DELETE
+model audit_log {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenant_id     String   @db.Uuid
+  actor_id      String   @db.Uuid
+  action        String
+  resource_type String
+  resource_id   String
+  payload_hash  String   @db.VarChar(64) // 差异摘要 sha256，不含 PII 原文
+  prev_hash     String   @db.VarChar(64)
+  hash          String   @db.VarChar(64)
+  request_id    String?
+  created_at    DateTime @default(now())
+
+  tenant tenant @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, hash])
+  @@index([tenant_id, created_at])
+}
+
+/// 外部回调幂等入口：event_id 唯一，重复投递 ON CONFLICT DO NOTHING
+model pay_event {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenant_id   String   @db.Uuid
+  event_id    String   @unique @db.VarChar(128)
+  provider    String
+  type        String
+  payload     Json
+  received_at DateTime @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, received_at])
+}
