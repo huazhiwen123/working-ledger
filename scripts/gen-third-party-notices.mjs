@@ -38,7 +38,7 @@ const lines = [
   "",
   "> 本文件由 `npm run notices:gen`（`scripts/gen-third-party-notices.mjs`）根据 `package-lock.json` 自动生成，请勿手改。",
   "> 覆盖范围：当前仓库 `node_modules` 中的第三方 npm 包；新增/升级依赖后须重新生成并提交。",
-  "> uni-app / DCloud 运行时与插件不在 npm 依赖内，单独核查见 `docs/w0-evidence/03-uni-app许可与插件核查.md`。",
+  "> uni-app 开源包（`@dcloudio/*`，Apache-2.0）已随 `apps/mini` 纳入 npm 依赖；DCloud 闭源 Runtime 与插件市场插件不在 npm 依赖内，单独核查见 `docs/w0-evidence/03-uni-app许可与插件核查.md`。",
   "",
   `- 生成时间：${new Date().toISOString().slice(0, 10)}`,
   `- 第三方包总数：${total}`,
