@@ -38,7 +38,7 @@ const lines = [
   "",
   "> 本文件由 `npm run notices:gen`（`scripts/gen-third-party-notices.mjs`）根据 `package-lock.json` 自动生成，请勿手改。",
   "> 覆盖范围：当前仓库 `node_modules` 中的第三方 npm 包（后端 API 与共享包）；小程序端为原生微信小程序，零第三方依赖。新增/升级依赖后须重新生成并提交。",
-  "> 客户端依赖与许可核查见 `docs/w0-evidence/03-uni-app许可与插件核查.md`（已改写为原生小程序零依赖说明）。",
+  "> 客户端依赖与许可核查见 `docs/w0-evidence/03-客户端依赖与许可核查.md`（已改写为原生小程序零依赖说明）。",
   "",
   `- 生成时间：${new Date().toISOString().slice(0, 10)}`,
   `- 第三方包总数：${total}`,

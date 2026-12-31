@@ -80,7 +80,7 @@ function parseDecryptedEvent(plain: string): PayEvent | null {
   return {
     id,
     provider: "WECHAT",
-    type: mapEventType(String(event["event_type"] ?? "")),
+    type: mapEventType(typeof event["event_type"] === "string" ? event["event_type"] : ""),
     orderId,
     amountCents: typeof total === "number" ? BigInt(total) : 0n,
     raw: event,

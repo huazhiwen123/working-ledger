@@ -1,8 +1,8 @@
-# .github/workflows/audit-upgrade.yml —— 生产依赖漏洞审计 + 非破坏性自动升级任务
+# .github/workflows/audit-upgrade.yml —— 依赖漏洞审计 + 非破坏性自动升级任务（生产 + 开发依赖全覆盖）
 # 2026-12-31：新增。定时（每周一 03:00 北京时间）+ push + workflow_dispatch。
-# 流程：npm audit 基线 → npm audit fix --omit=dev（不带 --force）→ 有 lockfile 变更则 npm ci + npm run verify 回归
+# 流程：npm audit 基线 → npm audit fix（不带 --force）→ 有 lockfile 变更则 npm ci + npm run verify 回归
 #      → 自动开/更新 PR（chore/npm-audit-fix）→ 输出升级后审计结果。
-# 默认报告模式：仍输出审计摘要但不使任务失败；当前生产依赖漏洞已清零（原生小程序改造后，见 docs/L5L6安全加固与漏洞排查.md 第 2.4 节）。
+# 默认报告模式：仍输出审计摘要但不使任务失败；当前生产与开发依赖漏洞均已清零（原生小程序改造 + vitest/typescript-eslint 升级，见 docs/L5L6安全加固与漏洞排查.md 第 2.4 节）。
 # workflow_dispatch 勾选 strict 或 verify 内 `npm run audit:check` 则以硬门禁失败（存在任何 critical/high 即失败）。
 name: audit-upgrade
 on:
@@ -28,10 +28,10 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: "24", cache: "npm" }
       - run: npm ci
-      - name: 审计基线（生产依赖）
+      - name: 审计基线（生产 + 开发依赖）
         run: npm run -s audit:report
       - name: 非破坏性升级（npm audit fix，不带 --force）
-        run: npm audit fix --omit=dev || true
+        run: npm audit fix || true
       - name: 检查依赖变更
         id: diff
         run: |
@@ -41,7 +41,7 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
             git diff --stat -- package.json package-lock.json
           fi
-      - name: 按 lockfile 重装依赖（audit fix --omit=dev 会移除 devDependencies，需恢复）
+      - name: 按 lockfile 重装依赖（保证与提交的 lockfile 一致）
         run: npm ci
       - name: 安装 psql
         if: steps.diff.outputs.changed == 'true'
@@ -73,5 +73,5 @@ jobs:
           else
             gh pr create --base main --head chore/npm-audit-fix \
               --title "chore(deps): npm audit fix 自动升级" \
-              --body "由 audit-upgrade workflow 自动生成：先 npm audit fix --omit=dev（非破坏性，不带 --force），npm run verify 回归已通过。请人工复核 lockfile 差异后合并；剩余 critical/high 多为 major 升级，需单独评估。"
+              --body "由 audit-upgrade workflow 自动生成：先 npm audit fix（非破坏性，不带 --force），npm run verify 回归已通过。请人工复核 lockfile 差异后合并；剩余 critical/high 需按审计报告单独评估（含 major 升级）。"
           fi

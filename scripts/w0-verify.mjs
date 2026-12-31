@@ -118,9 +118,9 @@ function item3() {
   if (notices.includes("@dcloudio/uni-app")) {
     missing.push("THIRD_PARTY_NOTICES.md 仍含 @dcloudio/uni-app（uni-app 已移除，需重跑 npm run notices:gen）");
   }
-  const doc = readText("docs/w0-evidence/03-uni-app许可与插件核查.md");
-  if (!doc.includes("原生微信小程序")) missing.push("03-uni-app许可与插件核查.md 未记录改用原生微信小程序的结论");
-  if (!doc.includes("零第三方依赖")) missing.push("03-uni-app许可与插件核查.md 未写明零第三方依赖");
+  const doc = readText("docs/w0-evidence/03-客户端依赖与许可核查.md");
+  if (!doc.includes("原生微信小程序")) missing.push("03-客户端依赖与许可核查.md 未记录改用原生微信小程序的结论");
+  if (!doc.includes("零第三方依赖")) missing.push("03-客户端依赖与许可核查.md 未写明零第三方依赖");
   return { pass: missing.length === 0, missing, found: [] };
 }
 

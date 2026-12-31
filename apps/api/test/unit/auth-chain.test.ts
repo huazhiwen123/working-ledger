@@ -66,7 +66,7 @@ describe("认证与租户上下文（应用层）", () => {
 
   it("T-13 小程序会话换绑他人 user_id 被拒绝；已撤销会话返回 401", async () => {
     expect(() => { assertSessionBinding("sess-1", USER_1, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"); })
-      .toThrowError(AppError);
+      .toThrow(AppError);
     const store = new InMemorySessionStore();
     await store.revoke("sess-revoked");
     await expect(runMiddleware(ticket(TENANT_A, "sess-revoked"), store)).rejects.toMatchObject({

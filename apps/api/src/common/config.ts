@@ -4,14 +4,14 @@ import { z } from "zod";
 const Env = z.object({
   NODE_ENV: z.enum(["local", "staging", "prod"]),
   PORT: z.coerce.number().default(3000),
-  DATABASE_URL: z.string().url(),
+  DATABASE_URL: z.url(),
   // 业务连接串必须带 app_business 角色，防止用迁移账号绕过 RLS
-  DATABASE_URL_BUSINESS: z.string().url().refine(
+  DATABASE_URL_BUSINESS: z.url().refine(
     (u) => new URL(u).username === "app_business",
     "业务连接必须使用 app_business 角色",
   ),
-  REDIS_URL: z.string().url(),
-  S3_ENDPOINT: z.string().url(),
+  REDIS_URL: z.url(),
+  S3_ENDPOINT: z.url(),
   S3_BUCKET_PRIVATE: z.string().min(1),
   JWT_SECRET: z.string().min(32),
   WECHAT_APPID: z.string().startsWith("wx"),

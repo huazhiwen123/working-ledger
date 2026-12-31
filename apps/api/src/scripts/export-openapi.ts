@@ -9,6 +9,8 @@ import { AppModule } from "../app.module.js";
 // PrismaClient 在无库环境（CI 的 sdk 生成步骤）下也要能构造；此处只导出文档，不连库。
 process.env.DATABASE_URL ??= "postgresql://app_business:openapi@localhost:5432/openapi";
 
+// Nest 12 把选项声明为仅含可选字段的 class，官方用法即传对象字面量；不涉及构造逻辑。
+// eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
 const app = await NestFactory.create(AppModule, { logger: false });
 const config = new DocumentBuilder()
   .setTitle("真工明账 API")

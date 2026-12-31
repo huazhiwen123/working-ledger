@@ -1,7 +1,7 @@
 // apps/api/src/common/auth.middleware.ts —— 认证 → 租户上下文（P6 第 1 步）
 import { Inject, Injectable, Optional, type NestMiddleware } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { AppError, ROLE_PERMS, type RoleCode } from "@wl/shared";
+import { AppError, ROLE_PERMS } from "@wl/shared";
 import { loadConfig } from "./config.js";
 import { assertCsrf, readCookie, SESSION_COOKIE } from "./session-cookie.js";
 import { InMemorySessionStore, SESSION_STORE, type SessionStore } from "./session-store.js";
@@ -39,7 +39,7 @@ export class AuthMiddleware implements NestMiddleware {
     await this.sessions.assertBinding(payload.sessionId, payload.userId);
     if (await this.sessions.isRevoked(payload.sessionId)) throw new AppError("AUTH_REVOKED", 401);
     // tenantId 只从已签名 token 取；body/query/header 中的 tenant_id 一律忽略（T-12）
-    const roleCodes = payload.roles.flatMap((r: RoleCode) => [...(ROLE_PERMS[r] ?? [])]);
+    const roleCodes = payload.roles.flatMap((r) => [...(ROLE_PERMS[r] ?? [])]);
     const c: RequestContext = {
       tenantId: payload.tenantId,
       userId: payload.userId,

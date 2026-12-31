@@ -106,6 +106,8 @@ export interface TestServer {
 }
 
 export async function startServer(): Promise<TestServer> {
+  // Nest 12 把选项声明为仅含可选字段的 class，官方用法即传对象字面量；不涉及构造逻辑。
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
   const app = await NestFactory.create(AppModule, { logger: ["error"] });
   await app.listen(0, "127.0.0.1");
   const baseUrl = await app.getUrl();

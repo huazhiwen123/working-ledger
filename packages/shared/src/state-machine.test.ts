@@ -9,7 +9,7 @@ describe("状态机与权限默认拒绝", () => {
     expect(canTransition(DisputeStatus.EVIDENCE, DisputeStatus.ESCALATED)).toBe(true);
     expect(() => {
       assertDisputeTransition(DisputeStatus.OPEN, DisputeStatus.ESCALATED);
-    }).toThrowError(AppError);
+    }).toThrow(AppError);
     try {
       assertDisputeTransition(DisputeStatus.CLOSED, DisputeStatus.OPEN);
     } catch (e) {

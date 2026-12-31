@@ -18,7 +18,8 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
         const rows = await tx.$queryRaw<Array<{ a: string; b: string }>>`
           SELECT set_config('app.tenant_id', ${tenantId}, true) AS a,
                  set_config('app.user_id', ${userId}, true) AS b`;
-        if (rows.length !== 1 || rows[0]?.a !== tenantId || rows[0]?.b !== userId) {
+        const first = rows[0];
+        if (rows.length !== 1 || !first || first.a !== tenantId || first.b !== userId) {
           throw new Error("RLS_CONTEXT_INJECTION_FAILED");
         }
         return fn(tx);

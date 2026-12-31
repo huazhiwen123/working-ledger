@@ -3,7 +3,7 @@ import { z } from "zod";
 
 /** 非 strict：未知字段（含 body.tenant_id）一律剥离，供 T-12 验证“被忽略”。 */
 export const CreateSessionDto = z.object({
-  userId: z.string().uuid(),
+  userId: z.uuid(),
 });
 
 export type CreateSessionDto = z.infer<typeof CreateSessionDto>;

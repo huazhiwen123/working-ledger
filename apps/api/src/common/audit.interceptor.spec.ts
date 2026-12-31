@@ -4,8 +4,8 @@ import { assertNoPii, payloadHash } from "./audit.interceptor.js";
 
 describe("审计载荷守卫", () => {
   it("拒绝含证件号或手机号的请求体，错误码 PII_IN_PAYLOAD", () => {
-    expect(() => { assertNoPii({ idNo: "110101199001011234" }); }).toThrowError(AppError);
-    expect(() => { assertNoPii({ phone: "13800138000" }); }).toThrowError(AppError);
+    expect(() => { assertNoPii({ idNo: "110101199001011234" }); }).toThrow(AppError);
+    expect(() => { assertNoPii({ phone: "13800138000" }); }).toThrow(AppError);
     expect(() => { assertNoPii({ hoursHalfStep: 8 }); }).not.toThrow();
   });
 

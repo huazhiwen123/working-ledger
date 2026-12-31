@@ -59,7 +59,7 @@ describe("W2 Cookie 属性与 CSRF", () => {
 
   it("Cookie 写请求缺/错 x-csrf-token 返回 403 CSRF_INVALID；正确或 GET 或 Bearer 放行", () => {
     const headers = { cookie: `${SESSION_COOKIE}=tok; ${CSRF_COOKIE}=csrf` };
-    expect(() => { assertCsrf(headers, "PATCH"); }).toThrowError(AppError);
+    expect(() => { assertCsrf(headers, "PATCH"); }).toThrow(AppError);
     try {
       assertCsrf({ ...headers, [CSRF_HEADER]: "wrong" }, "POST");
     } catch (e) {

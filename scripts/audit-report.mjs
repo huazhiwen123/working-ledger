@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 生产依赖漏洞审计摘要（只读）：本地 `npm run audit:report` / `npm run audit:check` / CI `audit-upgrade`。
+// 依赖漏洞审计摘要（只读，生产 + 开发依赖全覆盖）：本地 `npm run audit:report` / `npm run audit:check` / CI `audit-upgrade`。
 // 模式：
 //   audit:report            只输出报告，exit 0（CI 摘要用）
 //   --strict / AUDIT_STRICT=true   硬门禁：存在任何 critical/high 即 exit 1（当前已清零，audit:check 默认启用）
@@ -11,7 +11,7 @@ const strict = args.has("--strict") || process.env.AUDIT_STRICT === "true";
 
 function runAudit() {
   const isWin = process.platform === "win32";
-  const r = spawnSync(isWin ? "npm.cmd" : "npm", ["audit", "--omit=dev", "--json"], {
+  const r = spawnSync(isWin ? "npm.cmd" : "npm", ["audit", "--json"], {
     encoding: "utf8",
     shell: isWin,
     maxBuffer: 64 * 1024 * 1024,
@@ -47,7 +47,7 @@ function render(report) {
   const v = report.metadata?.vulnerabilities ?? {};
   const severe = severeEntries(report);
   const lines = [
-    "## npm audit（--omit=dev）",
+    "## npm audit（生产 + 开发依赖）",
     "",
     `总计 **${v.total ?? 0}** 个：critical ${v.critical ?? 0} / high ${v.high ?? 0} / moderate ${v.moderate ?? 0} / low ${v.low ?? 0}`,
     "",

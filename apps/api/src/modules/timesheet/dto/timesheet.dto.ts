@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 export const TimesheetIdDto = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
 });
 export type TimesheetIdDto = z.infer<typeof TimesheetIdDto>;
 
