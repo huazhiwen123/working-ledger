@@ -19,6 +19,8 @@
 | `.eslintrc` / `eslint.config.js` | A1/A2/A5/A7 原则的自动报错规则 | 规范代码 3-4 |
 | `.dependency-cruiser.js` | 五条依赖规则中的自动守卫 | 规范代码 3-3 |
 | `.github/workflows/verify.yml` | CI 主流水线（`db:init:test:local` 自起临时 PG：四层迁移 + 真 PG 跑 RLS，无 service 容器；生成物 diff 拦截） | 规范代码 9-2 |
+| `.github/workflows/rls-gate.yml` | RLS 越权门禁独立流水线（push / PR / 手动 / 每日定时） | 2026-12-31 拆分 |
+| `.github/workflows/audit-upgrade.yml` | 生产依赖漏洞审计与自动升级（push main / 每周一 03:00 / 手动；摘要 + 非破坏性 `npm audit fix` + verify 回归 + 自动 PR） | 2026-12-31 新增 |
 | `infra/docker-compose.yml` | 5 容器单机拓扑；PG/Redis 仅 `expose` | 规范代码 10-1（存储按补注替换） |
 | `infra/pg/init/01-roles.sql` | 三角色分离、`NOBYPASSRLS`、`ALTER DEFAULT PRIVILEGES` | 规范代码 6-1 |
 | `infra/pg/init/02-rls.sql` | 12 张业务表 `ENABLE + FORCE RLS` 与租户隔离策略 | 表 6-4 / 表 6-2 |

@@ -1,0 +1,78 @@
+# .github/workflows/audit-upgrade.yml —— 生产依赖漏洞审计 + 非破坏性自动升级任务
+# 2026-12-31：新增。定时（每周一 03:00 北京时间）+ push + workflow_dispatch。
+# 流程：npm audit 基线 → npm audit fix --omit=dev（不带 --force）→ 有 lockfile 变更则 npm ci + npm run verify 回归
+#      → 自动开/更新 PR（chore/npm-audit-fix）→ 输出升级后审计结果。
+# 默认报告模式：仍有 high/critical 不使任务失败（当前基线见 docs/L5L6安全加固与漏洞排查.md 第 2.4 节）；
+# workflow_dispatch 勾选 strict 则以硬门禁失败；漏洞清零后把 `npm audit --omit=dev --audit-level=high` 并入 verify.yml。
+name: audit-upgrade
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+    inputs:
+      strict:
+        description: "存在 critical/high 时失败（硬门禁模式）"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "0 19 * * 0" # 每周一 03:00 北京时间
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  audit-upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "24", cache: "npm" }
+      - run: npm ci
+      - name: 审计基线（生产依赖）
+        run: npm run -s audit:report
+      - name: 非破坏性升级（npm audit fix，不带 --force）
+        run: npm audit fix --omit=dev || true
+      - name: 检查依赖变更
+        id: diff
+        run: |
+          if git diff --quiet -- package.json package-lock.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat -- package.json package-lock.json
+          fi
+      - name: 按新 lockfile 重装依赖
+        if: steps.diff.outputs.changed == 'true'
+        run: npm ci
+      - name: 安装 psql
+        if: steps.diff.outputs.changed == 'true'
+        run: command -v psql || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
+      - name: 回归 npm run verify
+        if: steps.diff.outputs.changed == 'true'
+        run: npm run verify
+        env:
+          WL_RUNNER: host
+          PG_IMAGE: postgres:15
+      - name: 升级后审计
+        run: npm run -s audit:report
+        env:
+          AUDIT_STRICT: ${{ inputs.strict }}
+      - name: 提交升级 PR
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B chore/npm-audit-fix
+          git add package.json package-lock.json
+          git commit -m "chore(deps): npm audit fix 自动升级"
+          git push -f origin chore/npm-audit-fix
+          if gh pr list --head chore/npm-audit-fix --state open --json number --jq '.[].number' | grep -q .; then
+            echo "PR 已存在，已更新分支内容"
+          else
+            gh pr create --base main --head chore/npm-audit-fix \
+              --title "chore(deps): npm audit fix 自动升级" \
+              --body "由 audit-upgrade workflow 自动生成：先 npm audit fix --omit=dev（非破坏性，不带 --force），npm run verify 回归已通过。请人工复核 lockfile 差异后合并；剩余 critical/high 多为 major 升级，需单独评估。"
+          fi
