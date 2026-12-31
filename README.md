@@ -39,12 +39,15 @@
 
 ```bash
 npm install
-cp .env.example .env.prod        # 填入 secrets/pg_pwd.txt 等，禁止明文入 Compose
-docker compose -f infra/docker-compose.yml up -d
+cp infra/.env.prod.example infra/.env.prod   # 填入角色口令/JWT/PII 等（infra/.env.prod 已 gitignore，禁止提交）
+openssl rand -hex 20 > infra/secrets/pg_pwd.txt
+openssl req -x509 -nodes -newkey rsa:2048 -days 365 -subj "/CN=localhost" \
+  -keyout infra/nginx/certs/privkey.pem -out infra/nginx/certs/fullchain.pem
+docker compose -f infra/docker-compose.yml up -d --build
 npm run verify                    # typecheck → lint → test → db:init:test:local（临时空库：四层迁移+test:rls）→ depcruise
 ```
 
-> 顺序严格按四层迁移（表 6-1）：容器首启只执行 `01-roles.sql` → `npx prisma migrate deploy` 建表（L1）→ `npm run db:init:test` 执行 `02-rls.sql`（L2）与 `03-triggers.sql`（L3）。切勿在表未建好时跑 RLS 脚本。
+> 顺序严格按四层迁移（表 6-1），已内置到容器入口：pg 首启由 `00-init-roles.sql` 用 `\getenv` 读取 `PG_*_PASSWORD` 执行 `01-roles.sql`（L0）→ api 容器入口 `infra/api-entrypoint.sh` 等 pg 就绪后依次 `prisma migrate deploy`（L1）→ `02-rls.sql`（L2）→ `03-triggers.sql`（L3）→ 启动 API。`PG_*_PASSWORD` 须与 `infra/.env.prod` 两条 `DATABASE_URL` 的口令一致；`MIGRATE_DATABASE_URL` 用 `app_migrator`，`DATABASE_URL` 用 `app_business`（受 RLS）。切勿在表未建好时手工跑 RLS 脚本。
 > 本地一键自检（不碰本机 `wl_dev`，临时空库跑完即删）：`npm run db:init:test:local` —— `scripts/local-db-e2e.sh` 起临时 PG 容器 → 建 `wl_test` → `infra/db-init-test.sh` 四层 → `npm run test:rls` → 自动清理；运行镜像默认 `wl-node:20`（无则按 `infra/test/Dockerfile` 构建），依赖走 `wl_node_modules` 卷（空则容器内 `npm ci`）。
 > `npm run verify` 已内置这一步（不再要求本机先有 `wl_dev` 或 PG 服务），CI 与本地跑的是同一条 `npm run verify`；仅当宿主自带 node/npm/psql（如 CI 的 ubuntu-latest）时设 `WL_RUNNER=host`，Windows 本机默认走容器。
 > 当前 7 个适配器端口已按三件套落盘（`*.real.ts` 须人工逐行复核，尤其 `wxpay.real.ts` 验签与解密）；W1 的共享层、承重代码、`auth` / `timesheet` 模块与单测、T-01—T-18 越权用例已落盘并跑通，W2—W12 业务功能按 P0—P16 提示词继续生成。

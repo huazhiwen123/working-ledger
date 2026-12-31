@@ -1,0 +1,38 @@
+# apps/api/Dockerfile —— api 容器镜像（构建上下文 = 仓库根，见 infra/docker-compose.yml）
+# 默认 FROM node:24-alpine；Docker Hub 不可达/过慢时可用
+#   docker build --build-arg NODE_IMAGE=wl-node:24 -f apps/api/Dockerfile -t registry.local/wl-api:latest .
+ARG NODE_IMAGE=node:24-alpine
+
+FROM ${NODE_IMAGE} AS build
+WORKDIR /app
+RUN apk add --no-cache openssl libc6-compat
+# 先拷 workspace 清单 + prisma schema：npm ci 的 postinstall 会执行 prisma generate
+COPY package.json package-lock.json ./
+COPY apps/api/package.json apps/api/package.json
+COPY packages/shared/package.json packages/shared/package.json
+COPY packages/sdk/package.json packages/sdk/package.json
+COPY apps/api/prisma apps/api/prisma
+RUN npm ci
+COPY tsconfig.base.json tsconfig.json ./
+COPY packages/shared packages/shared
+COPY apps/api apps/api
+RUN npx prisma generate --schema apps/api/prisma/schema.prisma \
+ && npx tsc -b apps/api
+
+FROM ${NODE_IMAGE} AS runtime
+WORKDIR /app
+ENV NODE_ENV=prod
+# curl 供 healthcheck；bash + postgresql-client 供 entrypoint 跑 L2/L3 SQL；openssl/libc6-compat 供 Prisma 引擎
+RUN apk add --no-cache openssl libc6-compat bash postgresql-client curl
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/packages/shared/package.json ./packages/shared/package.json
+COPY --from=build /app/packages/shared/dist ./packages/shared/dist
+COPY --from=build /app/apps/api/package.json ./apps/api/package.json
+COPY --from=build /app/apps/api/prisma ./apps/api/prisma
+COPY infra/pg/init ./infra/pg/init
+COPY infra/api-entrypoint.sh ./infra/api-entrypoint.sh
+RUN chmod +x infra/api-entrypoint.sh
+EXPOSE 3000
+ENTRYPOINT ["bash", "infra/api-entrypoint.sh"]

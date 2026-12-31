@@ -1,5 +1,5 @@
 // apps/api/src/common/auth.middleware.ts —— 认证 → 租户上下文（P6 第 1 步）
-import { Injectable, type NestMiddleware } from "@nestjs/common";
+import { Injectable, Optional, type NestMiddleware } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { AppError, ROLE_PERMS, type RoleCode } from "@wl/shared";
 import { loadConfig } from "./config.js";
@@ -25,7 +25,9 @@ function extractToken(header: string | undefined, cookie: string | undefined): s
 
 @Injectable()
 export class AuthMiddleware implements NestMiddleware {
-  constructor(private readonly sessions: SessionStore = new InMemorySessionStore()) {}
+  // SessionStore 是接口（运行时擦除为 Object），tsc 发出 design:paramtypes 后 Nest 会解析失败；
+  // 标 @Optional 让容器缺省注入 undefined，回落到默认的内存实现（单测仍可直接传 store）。
+  constructor(@Optional() private readonly sessions: SessionStore = new InMemorySessionStore()) {}
 
   use(req: { headers?: Record<string, string | undefined> }, _res: unknown, next: () => void): void {
     const headers = req.headers ?? {};

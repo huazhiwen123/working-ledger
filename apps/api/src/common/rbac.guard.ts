@@ -21,10 +21,13 @@ export class RbacGuard implements CanActivate {
   constructor(@Inject(Reflector) private readonly reflector: Reflector) {}
 
   canActivate(ctx: ExecutionContext): boolean {
-    const need = this.reflector.getAllAndOverride<PermCode[]>(PERM_KEY, [
+    // 无 @Perm 时 Reflector 实际返回 undefined，类型里显式带上 undefined
+    const need = this.reflector.getAllAndOverride<PermCode[] | undefined>(PERM_KEY, [
       ctx.getHandler(),
       ctx.getClass(),
     ]);
+    // 显式开放路由（如 /health）没有 @Perm：直接放行，不能去取租户上下文（无认证时不存在）
+    if (!need || need.length === 0) return true;
     assertPerm(need, currentContext().roleCodes);
     return true;
   }

@@ -1,0 +1,17 @@
+# 构建上下文 = 仓库根（apps/api/Dockerfile 需要根 package.json / lock / packages/shared）
+node_modules
+dist
+coverage
+.git
+.github
+.vscode
+*.tsbuildinfo
+*.log
+openapi.json
+.env
+.env.prod
+.env.*.local
+infra/secrets
+infra/nginx/certs
+docs
+prompts
