@@ -1,6 +1,6 @@
 // packages/shared/src/state-machine.ts —— 代码 5-3（人工逐行复核 #2）
-// 以 schema.prisma 的 DisputeStatus 枚举为准；规范代码 5-3 使用 RESPONDED/CONFIRMED，
-// 与表 6-4 枚举不一致，W6 启用争议状态机前须同步修订规范原文，不得静默扩枚举。
+// 以 schema.prisma 的 DisputeStatus 枚举为准（OPEN / EVIDENCE / ESCALATED / CLOSED）；
+// 规范代码 5-3 已于 2026-12-31 回写同步，旧稿 RESPONDED / CONFIRMED 已废弃。
 import { AppError } from "./errors.js";
 import { DisputeStatus } from "./enums.js";
 
