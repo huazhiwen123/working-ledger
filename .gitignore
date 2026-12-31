@@ -11,3 +11,6 @@ infra/nginx/certs/*
 *.log
 .DS_Store
 *.tsbuildinfo
+
+# SDK 生成中间产物（openapi.json 每次由后端重新导出）
+/openapi.json
