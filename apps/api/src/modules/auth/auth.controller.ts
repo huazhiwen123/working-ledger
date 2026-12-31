@@ -27,8 +27,8 @@ export class AuthController {
 
   @Post("logout")
   @HttpCode(200)
-  logout(@Res({ passthrough: true }) res: CookieWriter) {
-    const result = this.service.logout();
+  async logout(@Res({ passthrough: true }) res: CookieWriter) {
+    const result = await this.service.logout();
     writeClearCookies(res, cookieSecure());
     return ok(result);
   }

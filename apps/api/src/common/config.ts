@@ -24,9 +24,24 @@ const Env = z.object({
   AUTH_DIRECTORY: z.enum(["db", "memory"]).default("db"),
   // 开发登录入口 POST /v1/auth/session：默认关闭（404）；仅 local/test 可开，prod 置 true 启动即失败
   AUTH_DEV_LOGIN: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  // W2/L6 会话存储：db（app_session 表，prod 唯一允许）| memory（仅本地单测）
+  SESSION_STORE: z.enum(["db", "memory"]).default("db"),
+  // L6 登录限流：每 IP 每路由 60 秒内最大请求数（/v1/auth/session 与 /v1/auth/wechat）
+  LOGIN_RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().default(20),
 });
 
 export type AppConfig = z.infer<typeof Env>;
+
+function assertProdRules(cfg: AppConfig): void {
+  if (cfg.NODE_ENV !== "prod") return;
+  if (cfg.DATABASE_URL.includes("localhost")) {
+    throw new Error("CONFIG_INVALID: prod 环境不允许指向 localhost");
+  }
+  if (!cfg.WECHAT_APPSECRET) throw new Error("CONFIG_INVALID: prod 环境必须配置 WECHAT_APPSECRET");
+  if (cfg.AUTH_DIRECTORY !== "db") throw new Error("CONFIG_INVALID: prod 环境 AUTH_DIRECTORY 必须为 db");
+  if (cfg.AUTH_DEV_LOGIN) throw new Error("CONFIG_INVALID: prod 环境禁止开启 AUTH_DEV_LOGIN");
+  if (cfg.SESSION_STORE !== "db") throw new Error("CONFIG_INVALID: prod 环境 SESSION_STORE 必须为 db");
+}
 
 export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
   const parsed = Env.safeParse(raw);
@@ -37,17 +52,6 @@ export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
   if (parsed.data.PII_HMAC_KEY === parsed.data.JWT_SECRET) {
     throw new Error("CONFIG_INVALID: PII_HMAC_KEY 禁止与 JWT_SECRET 复用");
   }
-  if (parsed.data.NODE_ENV === "prod" && parsed.data.DATABASE_URL.includes("localhost")) {
-    throw new Error("CONFIG_INVALID: prod 环境不允许指向 localhost");
-  }
-  if (parsed.data.NODE_ENV === "prod" && !parsed.data.WECHAT_APPSECRET) {
-    throw new Error("CONFIG_INVALID: prod 环境必须配置 WECHAT_APPSECRET");
-  }
-  if (parsed.data.NODE_ENV === "prod" && parsed.data.AUTH_DIRECTORY !== "db") {
-    throw new Error("CONFIG_INVALID: prod 环境 AUTH_DIRECTORY 必须为 db");
-  }
-  if (parsed.data.NODE_ENV === "prod" && parsed.data.AUTH_DEV_LOGIN) {
-    throw new Error("CONFIG_INVALID: prod 环境禁止开启 AUTH_DEV_LOGIN");
-  }
+  assertProdRules(parsed.data);
   return parsed.data;
 }

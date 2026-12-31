@@ -3,7 +3,7 @@ import { Module } from "@nestjs/common";
 import { WECHAT_PORT } from "../../adapters/pay/pay.port.js";
 import { createWechatPort } from "../../adapters/wechat/wechat.factory.js";
 import { PrismaService } from "../../common/prisma.service.js";
-import { InMemorySessionStore, SESSION_STORE } from "../../common/session-store.js";
+import { InMemorySessionStore, DbSessionStore, SESSION_STORE, type SessionStore } from "../../common/session-store.js";
 import { AuthController } from "./auth.controller.js";
 import { AuthService } from "./auth.service.js";
 import {
@@ -27,7 +27,13 @@ import {
       useFactory: (memory: InMemoryAuthRepository, prisma: PrismaService): AuthRepository =>
         process.env.AUTH_DIRECTORY === "memory" ? memory : new PrismaAuthRepository(prisma),
     },
-    { provide: SESSION_STORE, useClass: InMemorySessionStore },
+    {
+      provide: SESSION_STORE,
+      inject: [PrismaService],
+      // 默认 db（app_session 表，重启不丢）；仅本地单测用 SESSION_STORE=memory。
+      useFactory: (prisma: PrismaService): SessionStore =>
+        process.env.SESSION_STORE === "memory" ? new InMemorySessionStore() : new DbSessionStore(prisma),
+    },
     { provide: WECHAT_PORT, useFactory: createWechatPort },
   ],
   exports: [AuthService, SESSION_STORE],

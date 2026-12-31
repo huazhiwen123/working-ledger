@@ -38,6 +38,14 @@ function base(): string {
   return server.baseUrl;
 }
 
+async function crossTenantEvents(tenantId: string, itemId: string): Promise<Array<{ action: string }>> {
+  return db().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
+    return tx.$queryRaw<Array<{ action: string }>>`
+      SELECT action FROM audit_log WHERE action = 'CROSS_TENANT_WRITE' AND resource_id = ${itemId}`;
+  });
+}
+
 describe("T-01—T-05 认证与跨租户读", () => {
   it("T-01 未登录访问业务接口 401", async () => {
     const a = await makeTenant("工厂A");
@@ -71,7 +79,7 @@ describe("T-01—T-05 认证与跨租户读", () => {
     expect(res.json["code"]).toBe("RESOURCE_NOT_FOUND");
   });
 
-  it("T-04 A 租户更新 B 租户工时 → 404 + 应用层拒绝（W4 差异模块补安全事件审计）", async () => {
+  it("T-04 A 租户更新 B 租户工时 → 404 + 安全事件 CROSS_TENANT_WRITE（L5）", async () => {
     const a = await makeTenant("工厂A");
     const b = await makeTenant("工厂B");
     const { itemId } = await makeTimesheet(b);
@@ -79,6 +87,8 @@ describe("T-01—T-05 认证与跨租户读", () => {
       method: "PATCH", token: ticketFor(a), body: { hoursHalfStep: 10 },
     });
     expect(res.status).toBe(404);
+    expect((await crossTenantEvents(a, itemId)).length).toBeGreaterThanOrEqual(1);
+    expect((await crossTenantEvents(b, itemId)).length).toBe(0);
   });
 
 });

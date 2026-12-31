@@ -16,5 +16,7 @@ export function installTestEnv(): void {
     // 单测走内存身份目录 + 允许开发登录入口；prod 校验与默认关闭见 w2-session 用例
     AUTH_DIRECTORY: "memory",
     AUTH_DEV_LOGIN: "true",
+    SESSION_STORE: "memory",
+    LOGIN_RATE_LIMIT_PER_MIN: "20",
   });
 }

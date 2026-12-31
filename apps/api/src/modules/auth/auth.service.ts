@@ -42,8 +42,8 @@ export class AuthService {
     return this.issue(identity);
   }
 
-  logout(): { loggedOut: true } {
-    this.sessions.revoke(currentContext().sessionId);
+  async logout(): Promise<{ loggedOut: true }> {
+    await this.sessions.revoke(currentContext().sessionId);
     return { loggedOut: true };
   }
 
@@ -73,7 +73,7 @@ export class AuthService {
     }
   }
 
-  private issue(identity: IdentityRecord): SessionResponseDto {
+  private async issue(identity: IdentityRecord): Promise<SessionResponseDto> {
     const sessionId = randomUUID();
     const token = issueTicket(
       {
@@ -85,7 +85,7 @@ export class AuthService {
       loadConfig(process.env).JWT_SECRET,
       SESSION_TTL_SECONDS,
     );
-    this.sessions.bind(sessionId, identity.userId, SESSION_TTL_SECONDS);
+    await this.sessions.bind(sessionId, identity.userId, SESSION_TTL_SECONDS);
     return {
       token,
       expiresInSeconds: SESSION_TTL_SECONDS,

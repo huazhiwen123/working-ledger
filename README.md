@@ -30,9 +30,10 @@
 | `apps/api/src/modules/{auth,timesheet}/*` | P4 六文件骨架；五道请求链、@Perm 权限码、归属校验 | 规范 P4 / P6 |
 | `apps/api/test/{unit,rls}/*` | 应用层 22 条单测 + 真实 PG 越权矩阵 T-01—T-18 | 报告 13.2 / 表 9-2 |
 | `docs/W1业务模块交付与门禁状态.md` | W1 落盘清单、门禁结果、口径差异与环境阻塞 | 本批实测 |
-| `docs/W2登录与租户上下文交付状态.md` | W2 登录（Cookie / code2Session）、CSRF、权限码交付状态与待办（2026-12-31 应用层落地） | 12周验收表 W2 |
+| `docs/W2登录与租户上下文交付状态.md` | W2 登录（Cookie / code2Session）、CSRF、权限码交付状态与待办（2026-12-31 应用层落地 + 会话持久化/限流/安全头） | 12周验收表 W2 |
 | `docs/W2身份目录接member表迁移方案.md` | 身份目录接 `member` 表方案（openid 列、L4 认证函数、回填/回滚、测试计划）；**已按方案 A 实施（D1—D3 已确认）** | W2 待办第 1 条 |
-| `docs/四层迁移与RLS执行步骤.md` | 四层迁移（L0—L3）与 RLS 门禁的完整执行步骤、自检 SQL、自动触发与排错 | 表 6-1 / 代码 5-8 |
+| `docs/四层迁移与RLS执行步骤.md` | 七层迁移（L0—L6）与 RLS 门禁的完整执行步骤、自检 SQL、自动触发与排错 | 表 6-1 / 代码 5-8 |
+| `docs/L5L6安全加固与漏洞排查.md` | L5 审计与安全事件、L6 会话/传输加固、实测结果与遗留风险清单 | 12周验收表 W2 |
 | `docs/W0留证与验收.md` | W0 五项留证状态、初验结论（未通过）、复验条件与复验包（`npm run w0:check`）；**2026-12-31 起五项暂缓留空（公司主体未注册），注册后补齐** | 12周验收表 W0 |
 | `THIRD_PARTY_NOTICES.md` | 第三方依赖许可清单（`npm run notices:gen` 生成） | W0 uni-app 许可核查 |
 | `docs/adr/0008-对象存储选型-SeaweedFS与云COS.md` | 对象存储选型对比、许可与成本参考、替换影响面 | 报告 4.2 / 补注 #2/#4 |
@@ -71,7 +72,7 @@ npm run verify                    # typecheck → lint → test → db:init:test
 
 当前结果（2026-12-31，Linux 容器 + 真实 PostgreSQL 实测）：`npm run verify` 五道门禁全绿 — `typecheck` ✅、`lint` ✅（0 errors / 0 warnings）、`test` ✅（6 文件 / 22 用例）、`test:rls` ✅（1 文件 / 16 用例，T-01—T-18）、`depcruise` ✅（77 modules / 173 dependencies / 0 violations）。
 
-> 宿主机为 Windows：本机应用控制策略拦截 Prisma 原生引擎（`query_engine-windows.dll.node` / `schema-engine-windows.exe`），宿主直连数据库跑 RLS 用例会如实失败（不 mock、不跳过）。现 `npm run test:rls` 已改为自动触发入口（`scripts/rls-gate.sh`）：未设 `TEST_DATABASE_URL` 时自动走 `scripts/local-db-e2e.sh` 在 Linux 容器起临时空库跑四层迁移 + 16 条用例，也可直接跑 `npm run verify`；CI 由 `verify.yml` 与独立 `rls-gate.yml` 自动执行。本轮所做修复与复跑命令见 `docs/W1业务模块交付与门禁状态.md` 第 3、5 节与 `docs/四层迁移与RLS执行步骤.md`。
+> 宿主机为 Windows：本机应用控制策略拦截 Prisma 原生引擎（`query_engine-windows.dll.node` / `schema-engine-windows.exe`），宿主直连数据库跑 RLS 用例会如实失败（不 mock、不跳过）。现 `npm run test:rls` 已改为自动触发入口（`scripts/rls-gate.sh`）：未设 `TEST_DATABASE_URL` 时自动走 `scripts/local-db-e2e.sh` 在 Linux 容器起临时空库跑七层迁移（L0—L6）+ 29 条用例，也可直接跑 `npm run verify`；CI 由 `verify.yml` 与独立 `rls-gate.yml` 自动执行。本轮所做修复与复跑命令见 `docs/W1业务模块交付与门禁状态.md` 第 3、5 节与 `docs/四层迁移与RLS执行步骤.md`。
 
 ## 红线提醒
 

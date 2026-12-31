@@ -21,10 +21,10 @@ function ticket(tenantId: string, sessionId = "sess-1", userId = USER_1): string
   );
 }
 
-function runMiddleware(token: string | undefined, store = new InMemorySessionStore()): RequestContext {
+async function runMiddleware(token: string | undefined, store = new InMemorySessionStore()): Promise<RequestContext> {
   let seen: RequestContext | undefined;
   const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
-  new AuthMiddleware(store).use({ headers }, undefined, () => {
+  await new AuthMiddleware(store).use({ headers }, undefined, () => {
     seen = currentContext();
   });
   if (!seen) throw new Error("CONTEXT_NOT_SET");
@@ -34,16 +34,11 @@ function runMiddleware(token: string | undefined, store = new InMemorySessionSto
 describe("认证与租户上下文（应用层）", () => {
   beforeAll(installTestEnv);
 
-  it("T-01 未登录访问任一业务接口返回 401", () => {
-    expect(() => runMiddleware(undefined)).toThrowError(AppError);
-    try {
-      runMiddleware(undefined);
-    } catch (e) {
-      expect((e as AppError).httpStatus).toBe(401);
-    }
+  it("T-01 未登录访问任一业务接口返回 401", async () => {
+    await expect(runMiddleware(undefined)).rejects.toMatchObject({ code: "AUTH_REQUIRED", httpStatus: 401 });
   });
 
-  it("T-02 篡改票据中的 tenant_id 后验签失败返回 401", () => {
+  it("T-02 篡改票据中的 tenant_id 后验签失败返回 401", async () => {
     const raw = ticket(TENANT_A);
     const parts = raw.split(".");
     const body = parts[0];
@@ -55,7 +50,7 @@ describe("认证与租户上下文（应用层）", () => {
       JSON.stringify({ ...decoded, tenantId: TENANT_B }),
       "utf8",
     ).toString("base64url");
-    expect(() => runMiddleware(`${tampered}.${sig}`)).toThrowError(AppError);
+    await expect(runMiddleware(`${tampered}.${sig}`)).rejects.toBeInstanceOf(AppError);
   });
 
   it("T-12 body 携带 tenant_id 时被忽略，仍按 token 归属", async () => {
@@ -65,15 +60,18 @@ describe("认证与租户上下文（应用层）", () => {
     // 模拟请求体夹带 tenant_id=B；Zod 默认剥离未知字段
     const dto = CreateSessionDto.parse({ userId: USER_1, tenant_id: TENANT_B });
     const res = await svc.createSession(dto);
-    const ctx = runMiddleware(res.token);
+    const ctx = await runMiddleware(res.token);
     expect(ctx.tenantId).toBe(TENANT_A);
   });
 
-  it("T-13 小程序会话换绑他人 user_id 被拒绝；已撤销会话返回 401", () => {
+  it("T-13 小程序会话换绑他人 user_id 被拒绝；已撤销会话返回 401", async () => {
     expect(() => { assertSessionBinding("sess-1", USER_1, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"); })
       .toThrowError(AppError);
     const store = new InMemorySessionStore();
-    store.revoke("sess-revoked");
-    expect(() => runMiddleware(ticket(TENANT_A, "sess-revoked"), store)).toThrowError(AppError);
+    await store.revoke("sess-revoked");
+    await expect(runMiddleware(ticket(TENANT_A, "sess-revoked"), store)).rejects.toMatchObject({
+      code: "AUTH_REVOKED",
+      httpStatus: 401,
+    });
   });
 });

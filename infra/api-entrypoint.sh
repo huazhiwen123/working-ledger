@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # infra/api-entrypoint.sh —— api 容器入口：等 PG 就绪 → 迁移 L1/L2/L3 → 启动 API
-# L0（角色）与 L4（认证查询函数，owner=postgres）由 pg 容器首启执行 00-init-roles.sql → 01-roles.sql / 04-auth.sql 完成；
-# 已有数据卷不会重跑 initdb，升级时需手工以 postgres 执行一次 infra/pg/init/04-auth.sql。
+# L0（角色）与 L4/L5/L6（认证查询/审计校验/会话函数，owner=postgres）由 pg 容器首启执行
+# 00-init-roles.sql → 01-roles.sql / 04-auth.sql / 05-security.sql / 06-session.sql 完成；
+# 已有数据卷不会重跑 initdb，升级时需手工以 postgres 执行一次 04/05/06（步骤见 docker-compose.yml 的 pg 注释）。
 # 迁移用 app_migrator（MIGRATE_DATABASE_URL，仅本脚本使用）；运行时用 app_business（DATABASE_URL，受 RLS）。
 set -euo pipefail
 

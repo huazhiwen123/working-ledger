@@ -31,13 +31,13 @@ export class AuthMiddleware implements NestMiddleware {
     private readonly sessions: SessionStore = new InMemorySessionStore(),
   ) {}
 
-  use(req: AuthRequest, _res: unknown, next: () => void): void {
+  async use(req: AuthRequest, _res: unknown, next: () => void): Promise<void> {
     const headers = req.headers ?? {};
     assertCsrf(headers, req.method);
     const token = extractToken(headers.authorization, headers.cookie);
     const payload = verifyTicket(token, loadConfig(process.env).JWT_SECRET);
-    this.sessions.assertBinding(payload.sessionId, payload.userId);
-    if (this.sessions.isRevoked(payload.sessionId)) throw new AppError("AUTH_REVOKED", 401);
+    await this.sessions.assertBinding(payload.sessionId, payload.userId);
+    if (await this.sessions.isRevoked(payload.sessionId)) throw new AppError("AUTH_REVOKED", 401);
     // tenantId 只从已签名 token 取；body/query/header 中的 tenant_id 一律忽略（T-12）
     const roleCodes = payload.roles.flatMap((r: RoleCode) => [...(ROLE_PERMS[r] ?? [])]);
     const c: RequestContext = {

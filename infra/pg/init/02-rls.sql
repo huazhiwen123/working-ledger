@@ -1,5 +1,5 @@
 -- infra/pg/init/02-rls.sql
--- L2 策略层：全部 12 张业务表 ENABLE + FORCE RLS，不进 Prisma（表 6-1）
+-- L2 策略层：全部业务表 ENABLE + FORCE RLS，不进 Prisma（表 6-1）；L6 app_session 另用 deny-all
 -- 会话变量由 PrismaService.withTenant() 在事务内注入：
 --   SELECT set_config('app.tenant_id', ${tenantId}, true), set_config('app.user_id', ${userId}, true);
 -- 第三参数 true = 事务级，防止连接池串租户。
@@ -34,7 +34,15 @@ BEGIN
   END LOOP;
 END $$;
 
--- 3) 自检：任何业务表缺 ENABLE/FORCE/策略即报错（CI 与部署前执行）
+-- 3) L6 app_session（不属任何租户）：ENABLE+FORCE RLS + deny-all + 收回表权限，
+--    只允许经 06-session.sql 的 SECURITY DEFINER 函数读写（app_business 直连一律拒绝）
+ALTER TABLE app_session ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app_session FORCE  ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS p_session_deny_all ON app_session;
+CREATE POLICY p_session_deny_all ON app_session USING (false) WITH CHECK (false);
+REVOKE ALL ON app_session FROM app_business, app_readonly;
+
+-- 4) 自检：任何业务表缺 ENABLE/FORCE/策略即报错（CI 与部署前执行）
 DO $$
 DECLARE bad text;
 BEGIN

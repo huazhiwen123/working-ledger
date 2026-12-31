@@ -276,3 +276,16 @@ model pay_event {
   @@unique([tenant_id, id])
   @@index([tenant_id, received_at])
 }
+
+/// L6 服务端会话（重启不丢）：不属任何租户，RLS deny-all + REVOKE 表权限，
+/// 只能经 06-session.sql 的 SECURITY DEFINER 函数（session_bind / session_state / session_revoke）访问
+model app_session {
+  id         String   @id @db.Uuid
+  user_id    String   @db.Uuid
+  revoked    Boolean  @default(false)
+  expires_at DateTime
+  created_at DateTime @default(now())
+
+  @@index([user_id])
+  @@index([expires_at])
+}

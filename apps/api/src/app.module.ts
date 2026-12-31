@@ -4,6 +4,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { AuditInterceptor } from "./common/audit.interceptor.js";
 import { AuthMiddleware } from "./common/auth.middleware.js";
 import { AppExceptionFilter } from "./common/exception.filter.js";
+import { LoginRateLimitMiddleware } from "./common/login-rate-limit.js";
 import { PrismaService } from "./common/prisma.service.js";
 import { RbacGuard } from "./common/rbac.guard.js";
 import { HealthController } from "./health.controller.js";
@@ -22,6 +23,8 @@ import { TimesheetModule } from "./modules/timesheet/timesheet.module.js";
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
+    // L6 登录限流：两个免认证登录入口先过限流（超阈值 429 RATE_LIMITED）
+    consumer.apply(LoginRateLimitMiddleware).forRoutes("v1/auth/session", "v1/auth/wechat");
     // 登录入口免认证：账号登录（session）与小程序 code2Session 登录（wechat）
     consumer.apply(AuthMiddleware).exclude("health", "v1/auth/session", "v1/auth/wechat").forRoutes("*");
   }

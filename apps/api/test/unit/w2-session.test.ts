@@ -35,9 +35,9 @@ function ctxFor(sessionId: string): RequestContext {
   };
 }
 
-function runWithToken(store: InMemorySessionStore, token: string): RequestContext | undefined {
+async function runWithToken(store: InMemorySessionStore, token: string): Promise<RequestContext | undefined> {
   let seen: RequestContext | undefined;
-  new AuthMiddleware(store).use(
+  await new AuthMiddleware(store).use(
     { headers: { authorization: `Bearer ${token}` } },
     undefined,
     () => { seen = currentContext(); },
@@ -80,7 +80,7 @@ describe("W2 登录与 Cookie 会话", () => {
     expect(session.expiresInSeconds).toBe(SESSION_TTL_SECONDS);
     expect(session.csrfToken.length).toBeGreaterThanOrEqual(16);
     let seen: RequestContext | undefined;
-    new AuthMiddleware(store).use(
+    await new AuthMiddleware(store).use(
       { headers: { cookie: `${SESSION_COOKIE}=${session.token}` }, method: "GET" },
       undefined,
       () => { seen = currentContext(); },
@@ -147,9 +147,9 @@ describe("W2 登出、换绑与权限码", () => {
     const { store, svc } = setup();
     const session = await svc.createSession({ userId: USER_1 });
     const { sessionId } = verifyTicket(session.token, TEST_JWT_SECRET);
-    runWithContext(ctxFor(sessionId), () => { svc.logout(); });
-    expect(store.isRevoked(sessionId)).toBe(true);
-    expect(() => runWithToken(store, session.token)).toThrowError(AppError);
+    await runWithContext(ctxFor(sessionId), () => svc.logout());
+    expect(await store.isRevoked(sessionId)).toBe(true);
+    await expect(runWithToken(store, session.token)).rejects.toMatchObject({ code: "AUTH_REVOKED" });
   });
 
   it("同一 sessionId 换绑他人 user_id → 401 AUTH_REVOKED（T-13）", async () => {
@@ -160,7 +160,7 @@ describe("W2 登出、换绑与权限码", () => {
       { tenantId: TENANT_A, userId: USER_2, roles: [RoleCode.FACTORY_ADMIN], sessionId },
       TEST_JWT_SECRET,
     );
-    expect(() => runWithToken(store, hijacked)).toThrowError(AppError);
+    await expect(runWithToken(store, hijacked)).rejects.toMatchObject({ code: "AUTH_REVOKED" });
   });
 
   it("me 返回展开后的权限码；角色→权限默认拒绝且各角色边界正确", () => {
