@@ -32,7 +32,7 @@
 - 三份合成样本的「有效 / 错误 / 忽略」行数与错误 `row`、`column`、`columnKey`、`code` 与设计 §8 完全一致（A 11=5+3+3、B 9=5+3+1、C 9=7+1+1 或未预置工人 9=1+8+0）；错误批次 `timesheet_item` 0 行入库。
 - 真实 PG 用例覆盖：成功落库（行数、金额、`period`、`source_import_id`、worker 自动建档）、错误批次 0 行、同文件重传 `DUPLICATE_IMPORT`、同供应商同账期二次导入 `DUPLICATE_IMPORT`、并发同文件一个成功一个 `DUPLICATE_IMPORT`、跨租户 404、无租户变量读新表 0 行、无权限 403。
 - 冒烟记录：compose 5 容器下用 `synthetic-factory-a.xlsx` 走 `preview` → `imports` → `imports/:batchId`，输出写入 `docs/W3工时导入交付状态.md`。
-- **3 份真实样本（`factory-{a,b,c}-*.xlsx`）导入成功且错误定位到列** 才算 W3 验收通过；真实样本未到位时不得判通过（当前：W0 第 5 项未到位，`w0:check` 1/5，W3 验收暂不判通过）。
+- **3 份真实样本（`factory-{a,b,c}-*.xlsx`）导入成功且错误定位到列** 才算 W3 验收通过；真实样本未到位时不得判通过（当前：W0 第 5 项未到位，`w0:check` 1/5；2026-12-31 按设计 §10 复验结论为**不通过（验收条件未满足）**，见 `docs/W3工时导入交付状态.md` §6）。
 
 ## 【禁止】
 
