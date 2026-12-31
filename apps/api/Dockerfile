@@ -1,6 +1,7 @@
 # apps/api/Dockerfile —— api 容器镜像（构建上下文 = 仓库根，见 infra/docker-compose.yml）
 # 默认 FROM node:24-alpine；Docker Hub 不可达/过慢时可用
 #   docker build --build-arg NODE_IMAGE=wl-node:24 -f apps/api/Dockerfile -t registry.local/wl-api:latest .
+# 2026-12-31：runtime 阶段改用非 root 用户 wl（uid/gid 10001）运行，见 L5L6 安全加固文档 2.5 节。
 ARG NODE_IMAGE=node:24-alpine
 
 FROM ${NODE_IMAGE} AS build
@@ -35,6 +36,14 @@ COPY --from=build /app/apps/api/package.json ./apps/api/package.json
 COPY --from=build /app/apps/api/prisma ./apps/api/prisma
 COPY infra/pg/init ./infra/pg/init
 COPY infra/api-entrypoint.sh ./infra/api-entrypoint.sh
-RUN chmod +x infra/api-entrypoint.sh
+# 非 root 运行：显式创建固定 uid/gid 的 wl 用户（wl-node:24 基础镜像不含 node 用户）；
+# 应用代码保持 root 所有、对 wl 只读，仅 HOME 可写（Prisma CLI 可能需要写缓存）。
+RUN chmod +x infra/api-entrypoint.sh \
+ && addgroup -S -g 10001 wl \
+ && adduser -S -D -H -u 10001 -G wl -h /home/wl wl \
+ && mkdir -p /home/wl \
+ && chown wl:wl /home/wl
+ENV HOME=/home/wl
+USER wl
 EXPOSE 3000
 ENTRYPOINT ["bash", "infra/api-entrypoint.sh"]
