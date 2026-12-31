@@ -5,10 +5,20 @@ import { SecurityEventService } from "../../common/security-event.js";
 import { TimesheetController } from "./timesheet.controller.js";
 import { TimesheetService } from "./timesheet.service.js";
 import { TimesheetRepository } from "./timesheet.repository.js";
+import { ImportController } from "./import/import.controller.js";
+import { ImportService } from "./import/import.service.js";
+import { ImportRepository } from "./import/import.repository.js";
 
 @Module({
-  controllers: [TimesheetController],
-  providers: [TimesheetService, TimesheetRepository, PrismaService, SecurityEventService],
+  controllers: [TimesheetController, ImportController],
+  providers: [
+    TimesheetService,
+    TimesheetRepository,
+    ImportService,
+    ImportRepository,
+    PrismaService,
+    SecurityEventService,
+  ],
   exports: [TimesheetService],
 })
 export class TimesheetModule {}

@@ -39,6 +39,7 @@ export type RoleCode = (typeof RoleCode)[keyof typeof RoleCode];
 export const PermCode = {
   TIMESHEET_READ: "timesheet.read",
   TIMESHEET_WRITE: "timesheet.write",
+  TIMESHEET_IMPORT: "timesheet.import",
   BILLING_READ: "billing.read",
   BILLING_WRITE: "billing.write",
   ADMIN_READ: "admin.read",
@@ -48,13 +49,15 @@ export type PermCode = (typeof PermCode)[keyof typeof PermCode];
 /** 默认拒绝：未登记角色不获得任何权限码。W2 登录时按此表展开到 RequestContext。 */
 export const ROLE_PERMS: Readonly<Record<string, readonly PermCode[]>> = {
   [RoleCode.FACTORY_ADMIN]: [
-    PermCode.TIMESHEET_READ, PermCode.TIMESHEET_WRITE,
+    PermCode.TIMESHEET_READ, PermCode.TIMESHEET_WRITE, PermCode.TIMESHEET_IMPORT,
     PermCode.BILLING_READ, PermCode.BILLING_WRITE,
   ],
   [RoleCode.OPERATOR]: [
-    PermCode.TIMESHEET_READ, PermCode.TIMESHEET_WRITE, PermCode.BILLING_READ,
+    PermCode.TIMESHEET_READ, PermCode.TIMESHEET_WRITE, PermCode.TIMESHEET_IMPORT, PermCode.BILLING_READ,
   ],
-  [RoleCode.SUPPLIER]: [PermCode.TIMESHEET_READ, PermCode.TIMESHEET_WRITE],
+  [RoleCode.SUPPLIER]: [
+    PermCode.TIMESHEET_READ, PermCode.TIMESHEET_WRITE, PermCode.TIMESHEET_IMPORT,
+  ],
   [RoleCode.INDIVIDUAL]: [],
   [RoleCode.PLATFORM_ADMIN]: [PermCode.ADMIN_READ],
 };
