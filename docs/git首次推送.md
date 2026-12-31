@@ -1,20 +1,24 @@
 # git 首次推送（Windows 本机 → GitHub）
 
-> 当前状态：`D:\WBdata\真工明账-工程初始化包` 已是 git 仓库，分支 `main`，首个提交 `47a08a7`，**尚未配置远端、未 push**。
-> 本文只覆盖「首次把仓库推上去并确认 CI 实跑」这一段，后续日常开发流程不在此列。
+> 当前状态：`D:\WBdata\真工明账-工程初始化包` 已是 git 仓库，分支 `main`；`origin` 已配为 `git@github.com:huazhiwen/working-ledger.git`（SSH）；**尚未生成密钥、未 push**。
+> 本文覆盖「首次把仓库推上去并确认 CI 实跑」这一段，后续日常开发流程不在此列。
 
 ## 1. 推送前三项确认
 
 ### 1.1 作者身份（必改）
 
-初始化时本机没有全局 git 身份，仓库级暂用了占位邮箱 `huazhiwen@localhost`。改为真实邮箱后再推，避免 GitHub 上提交不归属你的账号：
+初始化时本机没有全局 git 身份，仓库级暂用了占位身份 `huazhiwen` / `huazhiwen@localhost`；目前 `main` 上的全部提交（`47a08a7`、`1d406ae`、`e9cbe5e` 及后续）作者都是它。改为真实身份后再推，避免 GitHub 上提交不归属你的账号：
 
 ```bash
 cd "D:/WBdata/真工明账-工程初始化包"
 git config user.name  "你的名字"
 git config user.email "你的真实邮箱"
-git commit --amend --reset-author --no-edit   # 把首个提交的作者一起改掉
+# 一次重写全部提交的作者（仅未 push 时可用）
+git rebase --root --exec 'git commit --amend --no-edit --reset-author'
+git log --format='%h %an <%ae> %s' -3   # 核对作者已全部变成真实身份
 ```
+
+> 只改最新一个提交用 `git commit --amend --reset-author --no-edit`；本仓库全部提交都未 push，所以用上面的 `rebase --root` 统一重写作者。
 
 ### 1.2 确认没有密钥入库
 
@@ -38,27 +42,40 @@ npm run verify
 
 ## 2. 在 GitHub 建空仓库
 
-- 网页 New repository：填名字（如 `working-ledger`），可见性按需，**不要勾选** Add README / .gitignore / License——本仓库已有同名文件，勾了首推会冲突。
-- 记下地址：SSH `git@github.com:<org>/<repo>.git` 或 HTTPS `https://github.com/<org>/<repo>.git`。
+- 仓库名已定为 `working-ledger`，所有者按本机用户名暂定为 `huazhiwen`（若你的 GitHub 账号/组织不同，按第 3 节用 `git remote set-url` 改地址即可）。
+- 网页 New repository：填 `working-ledger`，可见性按需，**不要勾选** Add README / .gitignore / License——本仓库已有同名文件，勾了首推会冲突。
 
-## 3. 配远端并推送
+## 3. 生成密钥、核对远端并推送
 
-SSH（推荐，先确认本机有 key）：
+SSH 远端已经配好（2026-12-31）：
 
 ```bash
-ssh -T git@github.com          # 首次会问是否信任指纹，输入 yes；能看到 Hi <user>! 即可
-git remote add origin git@github.com:<org>/<repo>.git
+git remote -v
+# origin  git@github.com:huazhiwen/working-ledger.git (fetch)
+# origin  git@github.com:huazhiwen/working-ledger.git (push)
+```
+
+若 GitHub 账号不是 `huazhiwen`，先改地址（之后各步不变）：
+
+```bash
+git remote set-url origin git@github.com:<你的账号>/working-ledger.git
+```
+
+本机目前**没有 SSH 密钥**（`~/.ssh/` 下只有 `known_hosts`），先生成并把公钥贴到 GitHub（Settings → SSH and GPG keys → New SSH key）：
+
+```bash
+ssh-keygen -t ed25519 -C "你的真实邮箱"   # 一路回车即可
+cat ~/.ssh/id_ed25519.pub                 # 整行复制到 GitHub
+ssh -T git@github.com                     # 首次问是否信任指纹输入 yes，看到 Hi <user>! 即通
+```
+
+然后推送：
+
+```bash
 git push -u origin main
 ```
 
-HTTPS（没有 SSH key 时用，密码处填 Personal Access Token，勾 `repo` 权限）：
-
-```bash
-git remote add origin https://github.com/<org>/<repo>.git
-git push -u origin main
-```
-
-推完 `git remote -v` 应显示 origin 的 fetch/push 两行，`git status` 显示 `Your branch is up to date with 'origin/main'`。
+推完 `git status` 应显示 `Your branch is up to date with 'origin/main'`。
 
 ## 4. 首推后确认 CI 实跑
 
