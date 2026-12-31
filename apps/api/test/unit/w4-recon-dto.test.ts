@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 import { AppError, PermCode, ROLE_PERMS, RoleCode } from "@wl/shared";
 import { assertPerm } from "../../src/common/rbac.guard.js";
 import {
+  ReconDiffExportQueryDto,
   ReconDiffQueryDto,
   ReconRuleCodeParamDto,
   ReconRulePatchDto,
@@ -69,6 +70,35 @@ describe("W4 DTO：GET /v1/recon/diffs 查询参数", () => {
     expect(() => ReconSummaryQueryDto.parse({ supplierId: SUPPLIER_ID, period: "2026-3" })).toThrow(ZodError);
     expect(ReconRunIdDto.parse({ runId: RUN_ID }).runId).toBe(RUN_ID);
     expect(() => ReconRunIdDto.parse({ runId: "bad" })).toThrow(ZodError);
+  });
+
+});
+
+describe("W4 DTO：GET /v1/recon/diffs/export 查询参数", () => {
+  it("导出查询（diffs/export）：同过滤条件、忽略分页；非法 status/ruleCode/uuid 拒绝", () => {
+    const parsed = ReconDiffExportQueryDto.parse({
+      supplierId: SUPPLIER_ID,
+      period: "2026-03",
+      runId: RUN_ID,
+      status: "OPEN",
+      ruleCode: "R-03",
+      pageSize: "999",
+      page: "2",
+    });
+    expect(parsed).toEqual({
+      supplierId: SUPPLIER_ID,
+      period: "2026-03",
+      runId: RUN_ID,
+      status: "OPEN",
+      ruleCode: "R-03",
+    });
+    expect(ReconDiffExportQueryDto.parse({ supplierId: SUPPLIER_ID, period: "2026-03" })).toEqual({
+      supplierId: SUPPLIER_ID,
+      period: "2026-03",
+    });
+    for (const bad of [{ status: "CLOSED" }, { ruleCode: "R-09" }, { runId: "x" }, { period: "2026-3" }]) {
+      expect(() => ReconDiffExportQueryDto.parse({ supplierId: SUPPLIER_ID, period: "2026-03", ...bad })).toThrow(ZodError);
+    }
   });
 });
 

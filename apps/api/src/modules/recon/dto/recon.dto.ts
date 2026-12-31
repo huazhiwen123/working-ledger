@@ -43,6 +43,16 @@ export const ReconSummaryQueryDto = z.object({
 });
 export type ReconSummaryQueryDto = z.infer<typeof ReconSummaryQueryDto>;
 
+/** GET /v1/recon/diffs/export —— 同 diffs 过滤条件，忽略分页（全量 ≤5,000 行） */
+export const ReconDiffExportQueryDto = z.object({
+  supplierId: z.uuid(),
+  period: ReconPeriodDto,
+  runId: z.uuid().optional(),
+  status: ReconDiffStatusDto.optional(),
+  ruleCode: ReconRuleCodeDto.optional(),
+});
+export type ReconDiffExportQueryDto = z.infer<typeof ReconDiffExportQueryDto>;
+
 /** PATCH /v1/recon/rules/:code —— code 由服务层校验（非法 → 422 RULE_CODE_INVALID） */
 export const ReconRuleCodeParamDto = z.object({ code: z.string().trim().min(1).max(16) });
 export type ReconRuleCodeParamDto = z.infer<typeof ReconRuleCodeParamDto>;

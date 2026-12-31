@@ -1,27 +1,23 @@
 // apps/api/src/modules/recon/recon.service.ts —— W4 差异比对编排（唯一业务入口）
 // 口径见 docs/W4差异比对设计方案.md §6（接口）、§9（净额守恒）、D2—D5 / D10—D12。
+import { randomUUID } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { AppError } from "@wl/shared";
-import { SECURITY_ACTIONS, SecurityEventService } from "../../common/security-event.js";
+import { EXPORT_ACTIONS, SECURITY_ACTIONS, SecurityEventService, type AuditAction } from "../../common/security-event.js";
 import { currentContext } from "../../common/tenant-context.js";
 import { ReconRepository } from "./recon.repository.js";
-import type { ReconDiffRecord, ReconRunRecord } from "./recon-records.js";
+import type { ReconRunRecord } from "./recon-records.js";
 import { evaluateRecon } from "./recon-engine.js";
+import { buildReconCsv, MAX_EXPORT_ROWS } from "./recon-export.js";
+import { PDF_DETAIL_LIMIT, renderReconReportPdf } from "./recon-report-pdf.js";
 import { summarizeRuleStats } from "./recon-summary.js";
-import {
-  RULE_DEFAULT_CONFIGS,
-  RULE_META,
-  isRuleCode,
-  mergeRuleConfig,
-  resolveRuleConfigs,
-  ruleMeta,
-  type EffectiveRuleSettings,
-} from "./rules/rule-registry.js";
-import type { RuleCode, RuleType } from "./recon-types.js";
+import { RULE_META, isRuleCode, mergeRuleConfig, resolveRuleConfigs, ruleMeta } from "./rules/rule-registry.js";
+import { assertReconSize, isRecord, toDiffRow, toRuleView } from "./recon-mappers.js";
+import type { RuleCode } from "./recon-types.js";
 import type {
+  ReconDiffExportQueryDto,
   ReconDiffList,
   ReconDiffQueryDto,
-  ReconDiffRow,
   ReconRuleList,
   ReconRulePatchDto,
   ReconRuleView,
@@ -30,14 +26,19 @@ import type {
   ReconSummary,
 } from "./dto/recon.dto.js";
 
-export const MAX_RECON_ROWS = 10_000;
+export { MAX_RECON_ROWS } from "./recon-mappers.js";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+export interface ReconCsvExport {
+  body: Buffer;
+  filename: string;
+  exportId: string;
+  rowCount: number;
 }
 
-function numberOrNull(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
+export interface ReconPdfExport {
+  body: Buffer;
+  filename: string;
+  exportId: string;
 }
 
 /** 上一账期（YYYY-MM）：2026-01 → 2025-12，2026-03 → 2026-02。 */
@@ -45,49 +46,6 @@ export function previousPeriod(period: string): string {
   const year = Number(period.slice(0, 4));
   const month = Number(period.slice(5, 7));
   return month === 1 ? `${String(year - 1)}-12` : `${String(year)}-${String(month - 1).padStart(2, "0")}`;
-}
-
-function assertReconSize(timesheetCount: number, attendanceCount: number): void {
-  if (timesheetCount > MAX_RECON_ROWS || attendanceCount > MAX_RECON_ROWS) {
-    throw new AppError("VALIDATION_FAILED", 422, {
-      reason: "RECON_TOO_LARGE",
-      message: "单次比对上限 10,000 条申报 + 10,000 条考勤",
-    });
-  }
-}
-
-function toDiffRow(record: ReconDiffRecord): ReconDiffRow {
-  const detail = record.detail;
-  return {
-    diffId: record.id,
-    ruleCode: record.ruleCode,
-    ruleName: ruleMeta(record.ruleCode).name,
-    supplierName: record.supplierName,
-    period: record.period,
-    workerMasked: record.workerMasked,
-    idLast4: record.idLast4,
-    workDate: record.workDate,
-    declaredHalfSteps: numberOrNull(detail.timesheetHalfSteps),
-    attendanceHalfSteps: numberOrNull(detail.attendanceHalfSteps),
-    declaredAmountCents: numberOrNull(detail.declaredAmountCents),
-    amountDeltaCents: record.amountDeltaCents,
-    status: record.status,
-    detail,
-  };
-}
-
-function toRuleView<K extends RuleCode>(
-  meta: { code: K; name: string; type: RuleType },
-  setting: EffectiveRuleSettings[K],
-): ReconRuleView {
-  return {
-    code: meta.code,
-    name: meta.name,
-    type: meta.type,
-    enabled: setting.enabled,
-    config: setting.config,
-    defaults: RULE_DEFAULT_CONFIGS[meta.code],
-  };
 }
 
 @Injectable()
@@ -189,6 +147,81 @@ export class ReconService {
     return { rules: RULE_META.map((meta) => toRuleView(meta, settings[meta.code])) };
   }
 
+  /** CSV 导出（D7/D10）：过滤同 diffs，忽略分页；>5,000 行 422 EXPORT_TOO_LARGE；写 EXPORT:* 审计（失败即导出失败）。 */
+  async exportCsv(query: ReconDiffExportQueryDto): Promise<ReconCsvExport> {
+    const { tenantId } = currentContext();
+    const run = await this.resolveRun(query, tenantId);
+    const filter = { tenantId, runId: run.id, status: query.status, ruleCode: query.ruleCode };
+    const total = await this.repo.countDiffs(filter);
+    if (total > MAX_EXPORT_ROWS) {
+      throw new AppError("VALIDATION_FAILED", 422, {
+        reason: "EXPORT_TOO_LARGE",
+        message: `单次导出上限 ${String(MAX_EXPORT_ROWS)} 行`,
+      });
+    }
+    const items = await this.repo.listAllDiffs(filter);
+    const csv = buildReconCsv(items.map(toDiffRow));
+    const exportId = randomUUID();
+    await this.recordExport(EXPORT_ACTIONS.RECON_DIFFS_CSV, exportId, {
+      supplierId: query.supplierId,
+      period: query.period,
+      runId: run.id,
+      status: query.status ?? null,
+      ruleCode: query.ruleCode ?? null,
+    });
+    return {
+      body: Buffer.from(csv, "utf8"),
+      filename: `recon-diffs-${run.period}-${run.id.slice(0, 8)}.csv`,
+      exportId,
+      rowCount: items.length,
+    };
+  }
+
+  /** PDF 报告（§8.2/D10）：同源汇总 + 差异明细前 200 行 + 每页水印；写 EXPORT:* 审计（失败即导出失败）。 */
+  async reportPdf(runId: string): Promise<ReconPdfExport> {
+    const { tenantId, userId } = currentContext();
+    const run = await this.repo.findRunById(runId, tenantId);
+    if (run === null) throw new AppError("RESOURCE_NOT_FOUND", 404);
+    const { items } = await this.repo.listDiffs({
+      tenantId,
+      runId: run.id,
+      page: 1,
+      pageSize: PDF_DETAIL_LIMIT,
+    });
+    const totals = summarizeRuleStats({
+      declaredTotalCents: run.declaredTotalCents,
+      attendanceBaseTotalCents: run.attendanceBaseTotalCents,
+      ruleStats: await this.repo.ruleStatsForRun(run.id, tenantId),
+    });
+    const summary: ReconSummary = {
+      runId: run.id,
+      supplierId: run.supplierId,
+      period: run.period,
+      ...totals,
+    };
+    const [tenantName, supplierName] = await Promise.all([
+      this.repo.tenantName(tenantId),
+      this.repo.supplierName(run.supplierId, tenantId),
+    ]);
+    const exportId = randomUUID();
+    const body = await renderReconReportPdf({
+      tenantName: tenantName ?? "",
+      supplierName: supplierName ?? "",
+      summary,
+      diffs: items.map(toDiffRow),
+      exportedBy: userId,
+      exportedAt: new Date(),
+      exportId,
+    });
+    await this.recordExport(EXPORT_ACTIONS.RECON_REPORT_PDF, exportId, { runId: run.id });
+    return { body, filename: `recon-report-${run.period}-${run.id.slice(0, 8)}.pdf`, exportId };
+  }
+
+  /** 导出审计（D10）：resource_id=exportId；写入失败直接抛出（fail-closed，不留无痕导出）。 */
+  private async recordExport(action: AuditAction, exportId: string, payload: Record<string, unknown>): Promise<void> {
+    await this.security.record({ action, resourceType: "ReconController", resourceId: exportId, payload });
+  }
+
   /** 规则配置：enabled / config 覆盖片段按规则 schema 与默认值合并后 upsert；返回生效值。 */
   async patchRule(code: string, dto: ReconRulePatchDto): Promise<ReconRuleView> {
     const { tenantId } = currentContext();
@@ -215,7 +248,10 @@ export class ReconService {
     }
   }
 
-  private async resolveRun(query: ReconDiffQueryDto, tenantId: string): Promise<ReconRunRecord> {
+  private async resolveRun(
+    query: Pick<ReconDiffQueryDto, "supplierId" | "period" | "runId">,
+    tenantId: string,
+  ): Promise<ReconRunRecord> {
     if (query.runId !== undefined) {
       const run = await this.repo.findRunById(query.runId, tenantId);
       if (run === null || run.supplierId !== query.supplierId || run.period !== query.period) {

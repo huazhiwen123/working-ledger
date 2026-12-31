@@ -1,5 +1,5 @@
-// apps/api/src/common/security-event.ts —— L5 安全事件（只增审计，不含 PII）
-// 越权写等安全事件写入当前租户 audit_log（actor 为发起人）；哈希链由 03-triggers.sql 触发器保证。
+// apps/api/src/common/security-event.ts —— L5 安全事件 + 导出留痕（只增审计，不含 PII）
+// 越权写等安全事件与导出审计（EXPORT:*）写入当前租户 audit_log（actor 为发起人）；哈希链由 03-triggers.sql 触发器保证。
 import { createHash } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { PrismaService } from "./prisma.service.js";
@@ -10,8 +10,18 @@ export const SECURITY_ACTIONS = {
   CROSS_TENANT_WRITE: "CROSS_TENANT_WRITE",
 } as const;
 
+/** 导出留痕（D10）：action="EXPORT:ReconController.<method>"，resource_id=exportId，payload 只放查询条件摘要。 */
+export const EXPORT_ACTIONS = {
+  RECON_DIFFS_CSV: "EXPORT:ReconController.exportDiffs",
+  RECON_REPORT_PDF: "EXPORT:ReconController.reportPdf",
+} as const;
+
+export type AuditAction =
+  | (typeof SECURITY_ACTIONS)[keyof typeof SECURITY_ACTIONS]
+  | (typeof EXPORT_ACTIONS)[keyof typeof EXPORT_ACTIONS];
+
 export interface SecurityEventInput {
-  action: (typeof SECURITY_ACTIONS)[keyof typeof SECURITY_ACTIONS];
+  action: AuditAction;
   resourceType: string;
   resourceId: string;
   payload?: unknown;

@@ -7,6 +7,7 @@ import { runWithContext, type RequestContext } from "../../src/common/tenant-con
 import type { RuleStatAggregate } from "../../src/modules/recon/recon-summary.js";
 import type {
   CreateRunInput,
+  DiffFilterInput,
   ListDiffsInput,
   ReconDiffRecord,
   ReconRepository,
@@ -55,7 +56,8 @@ export class FakeSecurity {
 /** 内存仓库：按 ReconRepository 相同方法签名记录调用并模拟落库（不碰 DB）。 */
 export class FakeReconRepo {
   supplierOk = true;
-  supplierName = "测试供应商";
+  supplierNameValue = "测试供应商";
+  tenantNameValue = "测试工厂";
   items: ReconTimesheetItem[] = [];
   attendances: ReconAttendance[] = [];
   prevRates: Record<string, number> = {};
@@ -70,6 +72,14 @@ export class FakeReconRepo {
 
   supplierExists(): Promise<boolean> {
     return Promise.resolve(this.supplierOk);
+  }
+
+  supplierName(): Promise<string | null> {
+    return Promise.resolve(this.supplierNameValue);
+  }
+
+  tenantName(): Promise<string | null> {
+    return Promise.resolve(this.tenantNameValue);
   }
 
   listTimesheetItems(_supplierId: string, period: string): Promise<ReconTimesheetItem[]> {
@@ -129,7 +139,7 @@ export class FakeReconRepo {
         record: {
           id: randomUUID(),
           ruleCode: draft.ruleCode,
-          supplierName: this.supplierName,
+          supplierName: this.supplierNameValue,
           period: input.period,
           workerMasked: names.name,
           idLast4: names.idLast4,
@@ -166,16 +176,29 @@ export class FakeReconRepo {
     );
   }
 
+  countDiffs(input: DiffFilterInput): Promise<number> {
+    return Promise.resolve(this.matchedDiffs(input).length);
+  }
+
+  listAllDiffs(input: DiffFilterInput): Promise<ReconDiffRecord[]> {
+    return Promise.resolve(this.matchedDiffs(input));
+  }
+
   listDiffs(input: ListDiffsInput): Promise<{ total: number; items: ReconDiffRecord[] }> {
-    const matched = this.diffs.filter(
-      (e) =>
-        e.runId === input.runId &&
-        (input.status === undefined || e.record.status === input.status) &&
-        (input.ruleCode === undefined || e.record.ruleCode === input.ruleCode),
-    );
+    const matched = this.matchedDiffs(input);
     const start = (input.page - 1) * input.pageSize;
-    const items = matched.slice(start, start + input.pageSize).map((e) => e.record);
-    return Promise.resolve({ total: matched.length, items });
+    return Promise.resolve({ total: matched.length, items: matched.slice(start, start + input.pageSize) });
+  }
+
+  private matchedDiffs(input: DiffFilterInput): ReconDiffRecord[] {
+    return this.diffs
+      .filter(
+        (e) =>
+          e.runId === input.runId &&
+          (input.status === undefined || e.record.status === input.status) &&
+          (input.ruleCode === undefined || e.record.ruleCode === input.ruleCode),
+      )
+      .map((e) => e.record);
   }
 }
 

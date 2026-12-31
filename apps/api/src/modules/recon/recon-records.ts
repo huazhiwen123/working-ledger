@@ -50,14 +50,25 @@ export interface CreateRunInput {
   diffs: readonly ReconDiffDraft[];
 }
 
-export interface ListDiffsInput {
+export interface DiffFilterInput {
   tenantId: string;
   runId: string;
   status?: DiffStatus | undefined;
   ruleCode?: RuleCode | undefined;
+}
+
+export interface ListDiffsInput extends DiffFilterInput {
   page: number;
   pageSize: number;
 }
+
+/** 差异稳定排序：rule_code, work_date, worker_id, id（分页查询与全量导出共用）。 */
+export const DIFF_ORDER_BY: Prisma.recon_diffOrderByWithRelationInput[] = [
+  { rule_code: "asc" },
+  { work_date: "asc" },
+  { worker_id: "asc" },
+  { id: "asc" },
+];
 
 export interface UpsertRuleInput {
   tenantId: string;

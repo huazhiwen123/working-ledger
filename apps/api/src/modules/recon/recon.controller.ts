@@ -1,9 +1,10 @@
 // apps/api/src/modules/recon/recon.controller.ts —— 控制器每个方法 ≤3 行（P4）
-import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query, Res, StreamableFile } from "@nestjs/common";
 import { ok, PermCode } from "@wl/shared";
 import { Perm } from "../../common/rbac.guard.js";
 import { ReconService } from "./recon.service.js";
 import {
+  ReconDiffExportQueryDto,
   ReconDiffQueryDto,
   ReconRuleCodeParamDto,
   ReconRulePatchDto,
@@ -11,6 +12,25 @@ import {
   ReconRunIdDto,
   ReconSummaryQueryDto,
 } from "./dto/recon.dto.js";
+
+const CSV_MIME = "text/csv; charset=utf-8";
+const PDF_MIME = "application/pdf";
+
+interface HeaderWriter {
+  setHeader(name: string, value: string | string[]): void;
+}
+
+interface DownloadFile {
+  body: Buffer;
+  filename: string;
+}
+
+function sendAttachment(res: HeaderWriter, file: DownloadFile, contentType: string): StreamableFile {
+  res.setHeader("Content-Type", contentType);
+  res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
+  res.setHeader("Content-Length", String(file.body.length));
+  return new StreamableFile(file.body);
+}
 
 @Controller("v1/recon")
 export class ReconController {
@@ -29,10 +49,22 @@ export class ReconController {
     return ok(await this.service.getRun(ReconRunIdDto.parse(param).runId));
   }
 
+  @Get("runs/:runId/report.pdf")
+  @Perm(PermCode.RECON_EXPORT)
+  async reportPdf(@Param() param: unknown, @Res({ passthrough: true }) res: HeaderWriter) {
+    return sendAttachment(res, await this.service.reportPdf(ReconRunIdDto.parse(param).runId), PDF_MIME);
+  }
+
   @Get("diffs")
   @Perm(PermCode.RECON_READ)
   async listDiffs(@Query() query: unknown) {
     return ok(await this.service.listDiffs(ReconDiffQueryDto.parse(query)));
+  }
+
+  @Get("diffs/export")
+  @Perm(PermCode.RECON_EXPORT)
+  async exportDiffs(@Query() query: unknown, @Res({ passthrough: true }) res: HeaderWriter) {
+    return sendAttachment(res, await this.service.exportCsv(ReconDiffExportQueryDto.parse(query)), CSV_MIME);
   }
 
   @Get("summary")

@@ -8,6 +8,7 @@ import type { RuleStatAggregate } from "./recon-summary.js";
 import type { StoredRuleRow } from "./rules/rule-registry.js";
 import {
   DIFF_INCLUDE,
+  DIFF_ORDER_BY,
   isUniqueViolation,
   monthRange,
   toAttendance,
@@ -17,6 +18,7 @@ import {
   toRunRecord,
   toTimesheetItem,
   type CreateRunInput,
+  type DiffFilterInput,
   type ListDiffsInput,
   type ReconDiffRecord,
   type ReconRunRecord,
@@ -25,6 +27,7 @@ import {
 
 export type {
   CreateRunInput,
+  DiffFilterInput,
   ListDiffsInput,
   ReconDiffRecord,
   ReconRunRecord,
@@ -39,6 +42,23 @@ export class ReconRepository {
     return this.prisma.withTenant(async (tx) => {
       const row = await tx.supplier.findFirst({ where: { id: supplierId, tenant_id: tenantId }, select: { id: true } });
       return row !== null;
+    });
+  }
+
+  async supplierName(supplierId: string, tenantId: string): Promise<string | null> {
+    return this.prisma.withTenant(async (tx) => {
+      const row = await tx.supplier.findFirst({
+        where: { id: supplierId, tenant_id: tenantId },
+        select: { name: true },
+      });
+      return row?.name ?? null;
+    });
+  }
+
+  async tenantName(tenantId: string): Promise<string | null> {
+    return this.prisma.withTenant(async (tx) => {
+      const row = await tx.tenant.findFirst({ where: { id: tenantId }, select: { name: true } });
+      return row?.name ?? null;
     });
   }
 
@@ -186,23 +206,43 @@ export class ReconRepository {
     });
   }
 
+  async countDiffs(input: DiffFilterInput): Promise<number> {
+    return this.prisma.withTenant((tx) => tx.recon_diff.count({ where: this.diffWhere(input) }));
+  }
+
+  /** 全量差异（导出用，不分页；上限由服务层按 MAX_EXPORT_ROWS 先 count 拦截）。 */
+  async listAllDiffs(input: DiffFilterInput): Promise<ReconDiffRecord[]> {
+    return this.prisma.withTenant(async (tx) => {
+      const rows = await tx.recon_diff.findMany({
+        where: this.diffWhere(input),
+        include: DIFF_INCLUDE,
+        orderBy: DIFF_ORDER_BY,
+      });
+      return rows.map(toDiffRecord);
+    });
+  }
+
   async listDiffs(input: ListDiffsInput): Promise<{ total: number; items: ReconDiffRecord[] }> {
-    const where: Prisma.recon_diffWhereInput = {
-      tenant_id: input.tenantId,
-      run_id: input.runId,
-      ...(input.status === undefined ? {} : { status: input.status }),
-      ...(input.ruleCode === undefined ? {} : { rule_code: input.ruleCode }),
-    };
+    const where = this.diffWhere(input);
     return this.prisma.withTenant(async (tx) => {
       const total = await tx.recon_diff.count({ where });
       const rows = await tx.recon_diff.findMany({
         where,
         include: DIFF_INCLUDE,
-        orderBy: [{ rule_code: "asc" }, { work_date: "asc" }, { worker_id: "asc" }, { id: "asc" }],
+        orderBy: DIFF_ORDER_BY,
         skip: (input.page - 1) * input.pageSize,
         take: input.pageSize,
       });
       return { total, items: rows.map(toDiffRecord) };
     });
+  }
+
+  private diffWhere(input: DiffFilterInput): Prisma.recon_diffWhereInput {
+    return {
+      tenant_id: input.tenantId,
+      run_id: input.runId,
+      ...(input.status === undefined ? {} : { status: input.status }),
+      ...(input.ruleCode === undefined ? {} : { rule_code: input.ruleCode }),
+    };
   }
 }
