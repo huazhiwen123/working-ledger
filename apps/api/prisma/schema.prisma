@@ -205,7 +205,7 @@ model import_batch {
   items  timesheet_item[]
 
   @@unique([tenant_id, id])
-  @@unique([tenant_id, file_sha256])
+  @@unique([tenant_id, kind, file_sha256])
   @@index([tenant_id, supplier_id, period])
 }
 

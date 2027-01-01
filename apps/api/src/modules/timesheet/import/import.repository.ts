@@ -87,6 +87,7 @@ function batchData(
     tenant_id: input.tenantId,
     supplier_id: input.supplierId,
     period: input.period,
+    kind: "TIMESHEET",
     file_name: input.fileName,
     file_sha256: input.fileSha256,
     mapping: input.mapping as unknown as Prisma.InputJsonValue,
@@ -116,7 +117,7 @@ export class ImportRepository {
   async findBatchBySha(fileSha256: string, tenantId: string): Promise<ImportBatchSummary | null> {
     return this.prisma.withTenant(async (tx) => {
       const batch = await tx.import_batch.findFirst({
-        where: { tenant_id: tenantId, file_sha256: fileSha256 },
+        where: { tenant_id: tenantId, kind: "TIMESHEET", file_sha256: fileSha256 },
         include: { errors: ERRORS_ORDER },
       });
       return batch === null ? null : toSummary(batch);
@@ -126,7 +127,7 @@ export class ImportRepository {
   async findImportedBatch(supplierId: string, period: string, tenantId: string): Promise<ImportBatchSummary | null> {
     return this.prisma.withTenant(async (tx) => {
       const batch = await tx.import_batch.findFirst({
-        where: { tenant_id: tenantId, supplier_id: supplierId, period, status: "IMPORTED" },
+        where: { tenant_id: tenantId, supplier_id: supplierId, period, kind: "TIMESHEET", status: "IMPORTED" },
         include: { errors: ERRORS_ORDER },
       });
       return batch === null ? null : toSummary(batch);
@@ -136,7 +137,7 @@ export class ImportRepository {
   async findBatchById(batchId: string, tenantId: string): Promise<ImportBatchSummary | null> {
     return this.prisma.withTenant(async (tx) => {
       const batch = await tx.import_batch.findFirst({
-        where: { id: batchId, tenant_id: tenantId },
+        where: { id: batchId, tenant_id: tenantId, kind: "TIMESHEET" },
         include: { errors: ERRORS_ORDER },
       });
       return batch === null ? null : toSummary(batch);

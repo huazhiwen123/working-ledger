@@ -5,10 +5,20 @@ import { SecurityEventService } from "../../common/security-event.js";
 import { ReconController } from "./recon.controller.js";
 import { ReconService } from "./recon.service.js";
 import { ReconRepository } from "./recon.repository.js";
+import { AttendanceController } from "./attendance/attendance.controller.js";
+import { AttendanceService } from "./attendance/attendance.service.js";
+import { AttendanceRepository } from "./attendance/attendance.repository.js";
 
 @Module({
-  controllers: [ReconController],
-  providers: [ReconService, ReconRepository, PrismaService, SecurityEventService],
+  controllers: [ReconController, AttendanceController],
+  providers: [
+    ReconService,
+    ReconRepository,
+    AttendanceService,
+    AttendanceRepository,
+    PrismaService,
+    SecurityEventService,
+  ],
   exports: [ReconService],
 })
 export class ReconModule {}

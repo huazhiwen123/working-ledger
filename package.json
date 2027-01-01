@@ -22,6 +22,7 @@
     "sdk:gen": "node scripts/gen-sdk.mjs",
     "notices:gen": "node scripts/gen-third-party-notices.mjs",
     "template:gen": "node scripts/gen-timesheet-template.mjs",
+    "template:gen:attendance": "node scripts/gen-attendance-template.mjs",
     "w0:check": "node scripts/w0-verify.mjs",
     "audit:report": "node scripts/audit-report.mjs",
     "audit:check": "node scripts/audit-report.mjs --strict",
