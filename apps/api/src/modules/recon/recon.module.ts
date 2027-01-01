@@ -2,6 +2,7 @@
 import { Module } from "@nestjs/common";
 import { PrismaService } from "../../common/prisma.service.js";
 import { SecurityEventService } from "../../common/security-event.js";
+import { DisputeModule } from "../dispute/dispute.module.js";
 import { TenantModule } from "../tenant/tenant.module.js";
 import { ReconController } from "./recon.controller.js";
 import { ReconService } from "./recon.service.js";
@@ -13,7 +14,7 @@ import { AttendanceService } from "./attendance/attendance.service.js";
 import { AttendanceRepository } from "./attendance/attendance.repository.js";
 
 @Module({
-  imports: [TenantModule],
+  imports: [TenantModule, DisputeModule],
   controllers: [ReconController, AttendanceController],
   providers: [
     ReconService,

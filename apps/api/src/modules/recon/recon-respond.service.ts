@@ -5,6 +5,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { AppError } from "@wl/shared";
 import { SECURITY_ACTIONS, SecurityEventService } from "../../common/security-event.js";
 import { currentContext } from "../../common/tenant-context.js";
+import { DisputeService } from "../dispute/dispute.service.js";
 import { ReconRespondRepository } from "./recon-respond.repository.js";
 import type { RespondDiffTarget } from "./recon-records.js";
 import type {
@@ -27,16 +28,24 @@ export class ReconRespondService {
   constructor(
     @Inject(ReconRespondRepository) private readonly repo: ReconRespondRepository,
     @Inject(SecurityEventService) private readonly security: SecurityEventService,
+    @Inject(DisputeService) private readonly disputes: DisputeService,
   ) {}
 
-  /** 单条响应：ACCEPT / DISPUTE（DISPUTE 必填备注）。 */
+  /** 单条响应：ACCEPT / DISPUTE（DISPUTE 必填备注，同事务建争议单）。 */
   async respond(diffId: string, dto: ReconRespondDto, supplierId: string): Promise<ReconRespondResult> {
     const { tenantId, userId } = currentContext();
     const decided = this.decide(dto.action, dto.remark);
     await this.loadTarget(diffId, supplierId, dto.action);
-    const updated = await this.repo.respondDiff({
-      diffId, tenantId, supplierId, userId, status: decided.status, remark: decided.remark,
-    });
+    const updated = await this.repo.respondDiff(
+      { diffId, tenantId, supplierId, userId, status: decided.status, remark: decided.remark },
+      decided.status === "DISPUTED"
+        ? async (tx) => {
+            await this.disputes.openForDiffInTx(tx, {
+              tenantId, diffId, supplierId, openedBy: userId, reason: decided.remark,
+            });
+          }
+        : undefined,
+    );
     if (updated === null) return this.rejectAfterRace(diffId, supplierId, dto.action);
     return {
       diffId,

@@ -1,6 +1,7 @@
 // apps/api/src/modules/recon/recon-respond.repository.ts —— W5 差异响应写入（R3：只本模块 import）
 // 状态条件更新 WHERE status='OPEN'（乐观并发）：0 行由服务层重读映射 409；批量单事务，行数不符整体回滚。
 import { Inject, Injectable } from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma.service.js";
 import {
   toRespondTarget,
@@ -31,8 +32,11 @@ export class ReconRespondRepository {
     });
   }
 
-  /** 单条响应：仅当仍为 OPEN 时更新；返回 null 表示并发下已被响应/状态已变。 */
-  async respondDiff(input: RespondDiffUpdate): Promise<RespondUpdated | null> {
+  /** 单条响应：仅当仍为 OPEN 时更新；DISPUTE 在同事务执行建单回调；返回 null 表示并发下已被响应/状态已变。 */
+  async respondDiff(
+    input: RespondDiffUpdate,
+    onDisputed?: (tx: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<RespondUpdated | null> {
     return this.prisma.withTenant(async (tx) => {
       const res = await tx.recon_diff.updateMany({
         where: { tenant_id: input.tenantId, supplier_id: input.supplierId, id: input.diffId, status: "OPEN" },
@@ -44,6 +48,8 @@ export class ReconRespondRepository {
         },
       });
       if (res.count !== 1) return null;
+      // W6 D1：同事务建争议单；回调失败则整个 withTenant 回滚，diff 不会停留在 DISPUTED 而无单
+      if (input.status === "DISPUTED" && onDisputed !== undefined) await onDisputed(tx);
       const row = await tx.recon_diff.findFirst({
         where: { tenant_id: input.tenantId, id: input.diffId },
         select: { status: true, responded_at: true, respond_remark: true },

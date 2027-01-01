@@ -313,7 +313,7 @@ model dispute {
   diff_id       String        @db.Uuid
   supplier_id   String        @db.Uuid
   status        DisputeStatus @default(OPEN)
-  evidence_refs String[]
+  evidence_refs String[]      @default([])
   opened_by     String?       @db.Uuid
   reason        String?       @db.VarChar(500)
   escalate_at   DateTime?

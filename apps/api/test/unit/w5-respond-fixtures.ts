@@ -1,8 +1,11 @@
 // apps/api/test/unit/w5-respond-fixtures.ts —— 差异响应服务单测夹具（FakeRepo，不碰 DB）
 import { expect } from "vitest";
+import type { Prisma } from "@prisma/client";
 import { ROLE_PERMS, RoleCode } from "@wl/shared";
 import { runWithContext, type RequestContext } from "../../src/common/tenant-context.js";
 import type { SecurityEventInput, SecurityEventService } from "../../src/common/security-event.js";
+import type { DisputeService } from "../../src/modules/dispute/dispute.service.js";
+import type { OpenDisputeTxInput } from "../../src/modules/dispute/dispute-records.js";
 import { ReconRespondService } from "../../src/modules/recon/recon-respond.service.js";
 import type { ReconRespondRepository } from "../../src/modules/recon/recon-respond.repository.js";
 import type { RespondBatchUpdate, RespondDiffTarget, RespondDiffUpdate, RespondUpdated } from "../../src/modules/recon/recon-records.js";
@@ -71,12 +74,23 @@ export class FakeRespondRepo {
     return Promise.resolve(this.targets.filter((t) => ids.includes(t.id)).map((t) => ({ ...t })));
   }
 
-  respondDiff(input: RespondDiffUpdate): Promise<RespondUpdated | null> {
+  async respondDiff(
+    input: RespondDiffUpdate,
+    onDisputed?: (tx: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<RespondUpdated | null> {
     this.updates.push(input);
     const t = this.targets.find((x) => x.id === input.diffId);
-    if (t === undefined || t.supplierId !== input.supplierId || t.status !== "OPEN") return Promise.resolve(null);
+    if (t === undefined || t.supplierId !== input.supplierId || t.status !== "OPEN") return null;
+    const prev = t.status;
     t.status = input.status;
-    return Promise.resolve({ status: input.status, respondedAt: NOW, respondRemark: input.remark });
+    try {
+      // 模拟同事务回调：失败则回滚状态更新
+      if (input.status === "DISPUTED" && onDisputed !== undefined) await onDisputed({} as Prisma.TransactionClient);
+    } catch (e) {
+      t.status = prev;
+      throw e;
+    }
+    return { status: input.status, respondedAt: NOW, respondRemark: input.remark };
   }
 
   respondBatch(input: RespondBatchUpdate): Promise<number | null> {
@@ -91,16 +105,37 @@ export class FakeRespondRepo {
   }
 }
 
+export class FakeDisputeService {
+  opens: OpenDisputeTxInput[] = [];
+  failNext = false;
+
+  openForDiffInTx(_tx: Prisma.TransactionClient, input: OpenDisputeTxInput): Promise<unknown> {
+    if (this.failNext) {
+      this.failNext = false;
+      return Promise.reject(new Error("DISPUTE_OPEN_FAILED"));
+    }
+    this.opens.push(input);
+    return Promise.resolve({ id: "dispute-1", ...input });
+  }
+}
+
 export function makeRespondService(): {
   service: ReconRespondService;
   repo: FakeRespondRepo;
   security: FakeSecurity;
+  disputes: FakeDisputeService;
 } {
   const repo = new FakeRespondRepo();
   const security = new FakeSecurity();
+  const disputes = new FakeDisputeService();
   return {
-    service: new ReconRespondService(repo as unknown as ReconRespondRepository, security as unknown as SecurityEventService),
+    service: new ReconRespondService(
+      repo as unknown as ReconRespondRepository,
+      security as unknown as SecurityEventService,
+      disputes as unknown as DisputeService,
+    ),
     repo,
     security,
+    disputes,
   };
 }
