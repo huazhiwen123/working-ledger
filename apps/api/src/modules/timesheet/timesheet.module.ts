@@ -9,15 +9,20 @@ import { TimesheetRepository } from "./timesheet.repository.js";
 import { ImportController } from "./import/import.controller.js";
 import { ImportService } from "./import/import.service.js";
 import { ImportRepository } from "./import/import.repository.js";
+import { EntryController } from "./entry/entry.controller.js";
+import { EntryService } from "./entry/entry.service.js";
+import { EntryRepository } from "./entry/entry.repository.js";
 
 @Module({
   imports: [TenantModule],
-  controllers: [TimesheetController, ImportController],
+  controllers: [TimesheetController, ImportController, EntryController],
   providers: [
     TimesheetService,
     TimesheetRepository,
     ImportService,
     ImportRepository,
+    EntryService,
+    EntryRepository,
     PrismaService,
     SecurityEventService,
   ],
