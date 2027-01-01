@@ -51,6 +51,7 @@ export const PermCode = {
   RECON_READ: "recon.read",
   RECON_RUN: "recon.run",
   RECON_EXPORT: "recon.export",
+  RECON_RESPOND: "recon.respond",
 } as const;
 export type PermCode = (typeof PermCode)[keyof typeof PermCode];
 
@@ -67,7 +68,7 @@ export const ROLE_PERMS: Readonly<Record<string, readonly PermCode[]>> = {
   ],
   [RoleCode.SUPPLIER]: [
     PermCode.TIMESHEET_READ, PermCode.TIMESHEET_WRITE, PermCode.TIMESHEET_IMPORT,
-    PermCode.RECON_READ,
+    PermCode.RECON_READ, PermCode.RECON_RESPOND,
   ],
   [RoleCode.INDIVIDUAL]: [],
   [RoleCode.PLATFORM_ADMIN]: [PermCode.ADMIN_READ],

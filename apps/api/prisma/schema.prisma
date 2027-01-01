@@ -90,13 +90,17 @@ model member {
   openid       String?
   role_codes   String[]
   status       String   @default("ACTIVE")
+  /// 绑定的劳务供应商（W5 D1：一名成员至多绑定一家；null=未绑定，supplier 自助接口 403）
+  supplier_id  String?
   created_at   DateTime @default(now())
 
-  tenant tenant @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  tenant  tenant   @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  supplier supplier? @relation(fields: [supplier_id], references: [id], onDelete: Restrict)
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, phone_masked])
   @@index([tenant_id])
+  @@index([tenant_id, supplier_id])
 }
 
 /// 劳务供应商（非付款方）；(tenant_id, credit_code) 唯一
@@ -112,6 +116,7 @@ model supplier {
   workers    worker[]
   reconRuns  recon_run[]
   reconDiffs recon_diff[]
+  members    member[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, credit_code])
