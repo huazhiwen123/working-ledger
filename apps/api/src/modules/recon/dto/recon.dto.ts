@@ -43,6 +43,27 @@ export const ReconSummaryQueryDto = z.object({
 });
 export type ReconSummaryQueryDto = z.infer<typeof ReconSummaryQueryDto>;
 
+/** POST /v1/recon/diffs/:diffId/respond（W5 §4.3）：DISPUTE 必填备注由服务层校验（422 REMARK_REQUIRED） */
+export const ReconDiffIdParamDto = z.object({ diffId: z.uuid() });
+export type ReconDiffIdParamDto = z.infer<typeof ReconDiffIdParamDto>;
+
+export const ReconRespondActionDto = z.enum(["ACCEPT", "DISPUTE"]);
+export type ReconRespondActionDto = z.infer<typeof ReconRespondActionDto>;
+
+export const ReconRespondDto = z.object({
+  action: ReconRespondActionDto,
+  remark: z.string().trim().min(1).max(500).optional(),
+});
+export type ReconRespondDto = z.infer<typeof ReconRespondDto>;
+
+/** POST /v1/recon/diffs/respond-batch：仅确认支持批量，≤100 条原子 */
+export const ReconRespondBatchDto = z.object({
+  diffIds: z.array(z.uuid()).min(1).max(100),
+  action: z.literal("ACCEPT"),
+  remark: z.string().trim().min(1).max(500).optional(),
+});
+export type ReconRespondBatchDto = z.infer<typeof ReconRespondBatchDto>;
+
 /** GET /v1/recon/diffs/export —— 同 diffs 过滤条件，忽略分页（全量 ≤5,000 行） */
 export const ReconDiffExportQueryDto = z.object({
   supplierId: z.uuid().optional(),
@@ -98,6 +119,10 @@ export interface ReconDiffRow {
   declaredAmountCents: number | null;
   amountDeltaCents: number;
   status: DiffStatus;
+  respondedAt: string | null;
+  respondRemark: string | null;
+  /** D6：同 (worker, work_date, rule_code) 在历史 run 已 ACCEPTED/DISPUTED（新 run 仍 OPEN，仅作提示）。 */
+  historyResponded: boolean;
   detail: Record<string, unknown>;
 }
 
@@ -138,3 +163,22 @@ export interface ReconRuleList {
 /** 服务层入参：控制器经 BindingService.resolveSupplierId（W5 §4.1 会话绑定收紧）解析后 supplierId 必有。 */
 export type ResolvedReconDiffQuery = Omit<ReconDiffQueryDto, "supplierId"> & { supplierId: string };
 export type ResolvedReconDiffExportQuery = Omit<ReconDiffExportQueryDto, "supplierId"> & { supplierId: string };
+
+/** POST /v1/recon/diffs/:diffId/respond 成功响应（W5 §4.3）：新状态与响应留痕。 */
+export interface ReconRespondResult {
+  diffId: string;
+  status: "ACCEPTED" | "DISPUTED";
+  respondedAt: string;
+  respondRemark: string | null;
+}
+
+export interface ReconRespondFailure {
+  diffId: string;
+  status: DiffStatus;
+}
+
+/** POST /v1/recon/diffs/respond-batch 成功响应：原子确认，failed 恒为空（失败整批 409/404）。 */
+export interface ReconRespondBatchResult {
+  accepted: number;
+  failed: ReconRespondFailure[];
+}

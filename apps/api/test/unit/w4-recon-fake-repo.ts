@@ -138,14 +138,18 @@ export class FakeReconRepo {
         runId: run.id,
         record: {
           id: randomUUID(),
+          runId: run.id,
           ruleCode: draft.ruleCode,
           supplierName: this.supplierNameValue,
           period: input.period,
+          workerId: draft.workerId,
           workerMasked: names.name,
           idLast4: names.idLast4,
           workDate: draft.workDate,
           amountDeltaCents: draft.amountDeltaCents,
           status: "OPEN",
+          respondedAt: null,
+          respondRemark: null,
           detail: draft.detail,
         },
       });
@@ -174,6 +178,28 @@ export class FakeReconRepo {
     return Promise.resolve(
       [...agg.entries()].map(([ruleCode, v]) => ({ ruleCode, count: v.count, deltaCents: v.deltaCents })),
     );
+  }
+
+  listHistoryResponses(supplierId: string, period: string, excludeRunId: string) {
+    const keys = this.diffs
+      .filter((e) => {
+        const run = this.runs.find((r) => r.id === e.runId);
+        return (
+          run?.supplierId === supplierId &&
+          e.record.period === period &&
+          e.runId !== excludeRunId &&
+          (e.record.status === "ACCEPTED" || e.record.status === "DISPUTED")
+        );
+      })
+      .map((e) => ({
+        workerId: e.record.workerId,
+        workDate: e.record.workDate,
+        ruleCode: e.record.ruleCode,
+        status: e.record.status,
+        respondedAt: e.record.respondedAt,
+        respondRemark: e.record.respondRemark,
+      }));
+    return Promise.resolve(keys);
   }
 
   countDiffs(input: DiffFilterInput): Promise<number> {

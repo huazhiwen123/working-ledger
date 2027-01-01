@@ -4,9 +4,13 @@ import { ok, PermCode } from "@wl/shared";
 import { Perm } from "../../common/rbac.guard.js";
 import { BindingService } from "../tenant/binding.service.js";
 import { ReconService } from "./recon.service.js";
+import { ReconRespondService } from "./recon-respond.service.js";
 import {
   ReconDiffExportQueryDto,
+  ReconDiffIdParamDto,
   ReconDiffQueryDto,
+  ReconRespondBatchDto,
+  ReconRespondDto,
   ReconRuleCodeParamDto,
   ReconRulePatchDto,
   ReconRunCreateDto,
@@ -37,6 +41,7 @@ function sendAttachment(res: HeaderWriter, file: DownloadFile, contentType: stri
 export class ReconController {
   constructor(
     @Inject(ReconService) private readonly service: ReconService,
+    @Inject(ReconRespondService) private readonly responder: ReconRespondService,
     @Inject(BindingService) private readonly scopes: BindingService,
   ) {}
 
@@ -65,6 +70,23 @@ export class ReconController {
   async listDiffs(@Query() query: unknown) {
     const q = ReconDiffQueryDto.parse(query);
     return ok(await this.service.listDiffs({ ...q, supplierId: await this.scopes.requireSupplierId(q.supplierId) }));
+  }
+
+  @Post("diffs/:diffId/respond")
+  @HttpCode(200)
+  @Perm(PermCode.RECON_RESPOND)
+  async respond(@Param() param: unknown, @Body() body: unknown) {
+    const diffId = ReconDiffIdParamDto.parse(param).diffId;
+    const supplierId = await this.scopes.requireSupplierId(undefined);
+    return ok(await this.responder.respond(diffId, ReconRespondDto.parse(body), supplierId));
+  }
+
+  @Post("diffs/respond-batch")
+  @HttpCode(200)
+  @Perm(PermCode.RECON_RESPOND)
+  async respondBatch(@Body() body: unknown) {
+    const supplierId = await this.scopes.requireSupplierId(undefined);
+    return ok(await this.responder.respondBatch(ReconRespondBatchDto.parse(body), supplierId));
   }
 
   @Get("diffs/export")

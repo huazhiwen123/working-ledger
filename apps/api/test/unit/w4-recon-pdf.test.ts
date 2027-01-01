@@ -47,6 +47,9 @@ function diff(i: number): ReconDiffRow {
     declaredAmountCents: 17600,
     amountDeltaCents: 1100,
     status: "OPEN",
+    respondedAt: null,
+    respondRemark: null,
+    historyResponded: false,
     detail: {},
   };
 }

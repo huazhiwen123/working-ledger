@@ -26,15 +26,75 @@ export interface ReconRunRecord {
 
 export interface ReconDiffRecord {
   id: string;
+  runId: string;
   ruleCode: RuleCode;
   supplierName: string;
   period: string;
+  workerId: string;
   workerMasked: string;
   idLast4: string;
   workDate: string;
   amountDeltaCents: number;
   status: DiffStatus;
+  respondedAt: string | null;
+  respondRemark: string | null;
   detail: Record<string, unknown>;
+}
+
+export interface HistoryResponseRecord {
+  workerId: string;
+  workDate: string;
+  ruleCode: string;
+  status: DiffStatus;
+  respondedAt: string | null;
+  respondRemark: string | null;
+}
+
+export interface RespondDiffTarget {
+  id: string;
+  supplierId: string;
+  runId: string;
+  period: string;
+  workerId: string;
+  workDate: string;
+  ruleCode: RuleCode;
+  status: DiffStatus;
+  runStatus: ReconRunStatus;
+}
+
+export interface RespondDiffUpdate {
+  diffId: string;
+  tenantId: string;
+  supplierId: string;
+  userId: string;
+  status: "ACCEPTED" | "DISPUTED";
+  remark: string | null;
+}
+
+export interface RespondBatchUpdate {
+  diffIds: readonly string[];
+  tenantId: string;
+  supplierId: string;
+  userId: string;
+  remark: string | null;
+}
+
+export interface RespondUpdated {
+  status: DiffStatus;
+  respondedAt: string;
+  respondRemark: string | null;
+}
+
+export interface RespondTargetRow {
+  id: string;
+  supplier_id: string;
+  run_id: string;
+  period: string;
+  worker_id: string;
+  work_date: Date;
+  rule_code: string;
+  status: DiffStatus;
+  run: { status: ReconRunStatus };
 }
 
 export interface CreateRunInput {
@@ -147,15 +207,34 @@ export function toDiffRecord(row: DiffWithNames): ReconDiffRecord {
   if (!isRuleCode(row.rule_code)) throw new Error(`RECON_DIFF_RULE_CODE_UNKNOWN: ${row.rule_code}`);
   return {
     id: row.id,
+    runId: row.run_id,
     ruleCode: row.rule_code,
     supplierName: row.supplier.name,
     period: row.period,
+    workerId: row.worker_id,
     workerMasked: row.worker.name_masked,
     idLast4: row.worker.id_last4,
     workDate: isoDate(row.work_date),
     amountDeltaCents: Number(row.amount_delta_cents),
     status: row.status,
+    respondedAt: row.responded_at === null ? null : row.responded_at.toISOString(),
+    respondRemark: row.respond_remark,
     detail: asRecord(row.detail),
+  };
+}
+
+export function toRespondTarget(row: RespondTargetRow): RespondDiffTarget {
+  if (!isRuleCode(row.rule_code)) throw new Error(`RECON_DIFF_RULE_CODE_UNKNOWN: ${row.rule_code}`);
+  return {
+    id: row.id,
+    supplierId: row.supplier_id,
+    runId: row.run_id,
+    period: row.period,
+    workerId: row.worker_id,
+    workDate: isoDate(row.work_date),
+    ruleCode: row.rule_code,
+    status: row.status,
+    runStatus: row.run.status,
   };
 }
 

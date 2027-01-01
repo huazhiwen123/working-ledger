@@ -51,14 +51,18 @@ function runRecord(over: Partial<ReconRunRecord> = {}): ReconRunRecord {
 function diffRecord(over: Partial<ReconDiffRecord> = {}): ReconDiffRecord {
   return {
     id: randomUUID(),
+    runId: "00000000-0000-4000-8000-000000000000",
     ruleCode: "R-01",
     supplierName: "测试供应商",
     period: PERIOD,
+    workerId: "W1",
     workerMasked: "张*",
     idLast4: "1234",
     workDate: "2026-03-02",
     amountDeltaCents: 0,
     status: "OPEN",
+    respondedAt: null,
+    respondRemark: null,
     detail: {},
     ...over,
   };

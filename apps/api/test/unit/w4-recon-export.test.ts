@@ -41,6 +41,9 @@ function row(over: Partial<ReconDiffRow> = {}): ReconDiffRow {
     declaredAmountCents: 17600,
     amountDeltaCents: 1100,
     status: "OPEN",
+    respondedAt: null,
+    respondRemark: null,
+    historyResponded: false,
     detail: {},
     ...over,
   };

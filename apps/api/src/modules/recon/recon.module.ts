@@ -6,6 +6,8 @@ import { TenantModule } from "../tenant/tenant.module.js";
 import { ReconController } from "./recon.controller.js";
 import { ReconService } from "./recon.service.js";
 import { ReconRepository } from "./recon.repository.js";
+import { ReconRespondService } from "./recon-respond.service.js";
+import { ReconRespondRepository } from "./recon-respond.repository.js";
 import { AttendanceController } from "./attendance/attendance.controller.js";
 import { AttendanceService } from "./attendance/attendance.service.js";
 import { AttendanceRepository } from "./attendance/attendance.repository.js";
@@ -16,6 +18,8 @@ import { AttendanceRepository } from "./attendance/attendance.repository.js";
   providers: [
     ReconService,
     ReconRepository,
+    ReconRespondService,
+    ReconRespondRepository,
     AttendanceService,
     AttendanceRepository,
     PrismaService,

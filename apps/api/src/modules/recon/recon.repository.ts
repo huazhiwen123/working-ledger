@@ -10,6 +10,7 @@ import {
   DIFF_INCLUDE,
   DIFF_ORDER_BY,
   isUniqueViolation,
+  isoDate,
   monthRange,
   toAttendance,
   toDiffCreate,
@@ -19,6 +20,7 @@ import {
   toTimesheetItem,
   type CreateRunInput,
   type DiffFilterInput,
+  type HistoryResponseRecord,
   type ListDiffsInput,
   type ReconDiffRecord,
   type ReconRunRecord,
@@ -234,6 +236,39 @@ export class ReconRepository {
         take: input.pageSize,
       });
       return { total, items: rows.map(toDiffRecord) };
+    });
+  }
+
+  /** D6：同供应商同账期历史 run（非当前 run）已 ACCEPTED/DISPUTED 的差异键，供清单标 historyResponded。 */
+  async listHistoryResponses(
+    supplierId: string,
+    period: string,
+    excludeRunId: string,
+    tenantId: string,
+  ): Promise<HistoryResponseRecord[]> {
+    return this.prisma.withTenant(async (tx) => {
+      const rows = await tx.recon_diff.findMany({
+        where: {
+          tenant_id: tenantId,
+          supplier_id: supplierId,
+          period,
+          run_id: { not: excludeRunId },
+          status: { in: ["ACCEPTED", "DISPUTED"] },
+        },
+        select: {
+          worker_id: true, work_date: true, rule_code: true,
+          status: true, responded_at: true, respond_remark: true,
+        },
+        orderBy: [{ created_at: "asc" }, { id: "asc" }],
+      });
+      return rows.map((r) => ({
+        workerId: r.worker_id,
+        workDate: isoDate(r.work_date),
+        ruleCode: r.rule_code,
+        status: r.status,
+        respondedAt: r.responded_at === null ? null : r.responded_at.toISOString(),
+        respondRemark: r.respond_remark,
+      }));
     });
   }
 

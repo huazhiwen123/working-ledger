@@ -289,6 +289,9 @@ model recon_diff {
   status             DiffStatus @default(OPEN)
   resolved_by        String?    @db.Uuid
   resolved_at        DateTime?
+  responded_by       String?    @db.Uuid
+  responded_at       DateTime?
+  respond_remark     String?    @db.VarChar(500)
   created_at         DateTime   @default(now())
 
   run      recon_run @relation(fields: [tenant_id, run_id], references: [tenant_id, id], onDelete: Cascade)

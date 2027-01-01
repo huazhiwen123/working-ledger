@@ -12,7 +12,7 @@ import { buildReconCsv, MAX_EXPORT_ROWS } from "./recon-export.js";
 import { PDF_DETAIL_LIMIT, renderReconReportPdf } from "./recon-report-pdf.js";
 import { summarizeRuleStats } from "./recon-summary.js";
 import { RULE_META, isRuleCode, mergeRuleConfig, resolveRuleConfigs, ruleMeta } from "./rules/rule-registry.js";
-import { assertReconSize, isRecord, toDiffRow, toRuleView } from "./recon-mappers.js";
+import { assertReconSize, attachHistory, isRecord, toDiffRow, toRuleView } from "./recon-mappers.js";
 import type { RuleCode } from "./recon-types.js";
 import type {
   ReconDiffList,
@@ -110,12 +110,13 @@ export class ReconService {
       page: query.page,
       pageSize: query.pageSize,
     });
+    const history = await this.repo.listHistoryResponses(query.supplierId, run.period, run.id, tenantId);
     return {
       runId: run.id,
       total,
       page: query.page,
       pageSize: query.pageSize,
-      items: items.map(toDiffRow),
+      items: attachHistory(items, history),
     };
   }
 
@@ -160,7 +161,7 @@ export class ReconService {
       });
     }
     const items = await this.repo.listAllDiffs(filter);
-    const csv = buildReconCsv(items.map(toDiffRow));
+    const csv = buildReconCsv(items.map((r) => toDiffRow(r)));
     const exportId = randomUUID();
     await this.recordExport(EXPORT_ACTIONS.RECON_DIFFS_CSV, exportId, {
       supplierId: query.supplierId,
@@ -212,7 +213,7 @@ export class ReconService {
       tenantName: tenantName ?? "",
       supplierName: supplierName ?? "",
       summary,
-      diffs: items.map(toDiffRow),
+      diffs: items.map((r) => toDiffRow(r)),
       exportedBy: userId,
       exportedAt: new Date(),
       exportId,
