@@ -1,0 +1,50 @@
+// apps/api/src/modules/dispute/dispute.controller.ts —— W6 证据上传（P4：控制器方法极简）
+// 权限：recon.respond（仅 supplier，沿用 W5 绑定收紧；未绑定 403 SUPPLIER_NOT_BOUND）。
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  UploadedFile,
+  UseInterceptors,
+} from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { ok, PermCode } from "@wl/shared";
+import { Perm } from "../../common/rbac.guard.js";
+import { BindingService } from "../tenant/binding.service.js";
+import { DisputeService } from "./dispute.service.js";
+import { DisputeIdParamDto, EvidenceUploadFormDto, type UploadedEvidence } from "./dto/dispute.dto.js";
+
+// 体积校验由服务层统一返回 EVIDENCE_TOO_LARGE；此处只限制 multipart 段数（nginx client_max_body_size 20m 兜底）。
+const UPLOAD_OPTIONS = { limits: { files: 1, fields: 5, parts: 6 } };
+
+@Controller("v1/disputes")
+export class DisputeController {
+  constructor(
+    @Inject(DisputeService) private readonly service: DisputeService,
+    @Inject(BindingService) private readonly scopes: BindingService,
+  ) {}
+
+  @Post(":disputeId/evidence")
+  @HttpCode(200)
+  @Perm(PermCode.RECON_RESPOND)
+  @UseInterceptors(FileInterceptor("file", UPLOAD_OPTIONS))
+  async uploadEvidence(
+    @Param() param: unknown,
+    @UploadedFile() file: UploadedEvidence | undefined,
+    @Body() body: unknown,
+  ) {
+    const { disputeId } = DisputeIdParamDto.parse(param);
+    const { remark } = EvidenceUploadFormDto.parse(body ?? {});
+    const supplierId = await this.scopes.requireSupplierId(undefined);
+    return ok(await this.service.uploadEvidence({
+      disputeId,
+      supplierId,
+      remark,
+      buffer: file?.buffer ?? Buffer.alloc(0),
+      contentType: file?.mimetype ?? "",
+    }));
+  }
+}

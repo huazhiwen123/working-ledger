@@ -1,18 +1,28 @@
-// apps/api/test/unit/w6-dispute-fixtures.ts —— W6 争议单建单单测夹具（FakeRepo，不碰 DB）
+// apps/api/test/unit/w6-dispute-fixtures.ts —— W6 争议建单与证据上传单测夹具（Fake，不碰 DB）
 import type { Prisma } from "@prisma/client";
+import { sha256Hex } from "../../src/adapters/_shared/crypto.js";
+import type {
+  GetSignedUrlResult,
+  PutPrivateParams,
+  PutPrivateResult,
+  StoragePort,
+} from "../../src/adapters/storage/storage.port.js";
+import type { PrismaService } from "../../src/common/prisma.service.js";
+import type { SecurityEventInput, SecurityEventService } from "../../src/common/security-event.js";
 import { DisputeService } from "../../src/modules/dispute/dispute.service.js";
-import { DisputeRepository } from "../../src/modules/dispute/dispute.repository.js";
-import type { DisputeRecord, OpenDisputeInput } from "../../src/modules/dispute/dispute-records.js";
+import { DisputeRepository, type AppendEvidenceInput } from "../../src/modules/dispute/dispute.repository.js";
+import type { DisputeRecord, EvidenceRecord, OpenDisputeInput } from "../../src/modules/dispute/dispute-records.js";
 
 export const NOW = new Date("2027-01-01T10:00:00.000Z");
 export const TENANT_ID = "11111111-1111-4111-8111-111111111111";
 export const DIFF_ID = "55555555-5555-4555-8555-555555555551";
 export const SUPPLIER_ID = "33333333-3333-4333-8333-333333333333";
 export const USER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+export const DISPUTE_ID = "dddddddd-dddd-4ddd-8ddd-ddddddddddd1";
 
 export function disputeRecord(over: Partial<DisputeRecord> = {}): DisputeRecord {
   return {
-    id: "dddddddd-dddd-4ddd-8ddd-ddddddddddd1",
+    id: DISPUTE_ID,
     tenantId: TENANT_ID,
     diffId: DIFF_ID,
     supplierId: SUPPLIER_ID,
@@ -31,9 +41,33 @@ export function disputeRecord(over: Partial<DisputeRecord> = {}): DisputeRecord 
   };
 }
 
+export function evidenceRecord(over: Partial<EvidenceRecord> = {}): EvidenceRecord {
+  return {
+    id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    tenantId: TENANT_ID,
+    disputeId: DISPUTE_ID,
+    uploadedBy: USER_ID,
+    objectKey: `tenants/${TENANT_ID}/disputes/${DISPUTE_ID}/abc.pdf`,
+    contentType: "application/pdf",
+    sizeBytes: 8,
+    sha256: "a".repeat(64),
+    createdAt: NOW.toISOString(),
+    ...over,
+  };
+}
+
 export class FakeDisputeRepo extends DisputeRepository {
   inputs: OpenDisputeInput[] = [];
   conflict = false;
+  visible: DisputeRecord | null = disputeRecord();
+  evidence: EvidenceRecord[] = [];
+  appendFail: string | null = null;
+  appendInputs: AppendEvidenceInput[] = [];
+
+  constructor() {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
+    super({} as PrismaService);
+  }
 
   openForDiff(_tx: Prisma.TransactionClient, input: OpenDisputeInput): Promise<DisputeRecord> {
     this.inputs.push(input);
@@ -45,9 +79,93 @@ export class FakeDisputeRepo extends DisputeRepository {
       escalateAt: input.escalateAt.toISOString(),
     }));
   }
+
+  findForSupplier(): Promise<DisputeRecord | null> {
+    return Promise.resolve(this.visible);
+  }
+
+  countEvidence(): Promise<number> {
+    return Promise.resolve(this.evidence.length);
+  }
+
+  findEvidenceBySha(_tenantId: string, disputeId: string, sha256: string): Promise<EvidenceRecord | null> {
+    const row = this.evidence.find((e) => e.disputeId === disputeId && e.sha256 === sha256);
+    return Promise.resolve(row ?? null);
+  }
+
+  appendEvidenceInTx(_tx: Prisma.TransactionClient, input: AppendEvidenceInput): Promise<EvidenceRecord> {
+    this.appendInputs.push(input);
+    if (this.appendFail !== null) return Promise.reject(new Error(this.appendFail));
+    const row = evidenceRecord({
+      objectKey: input.objectKey,
+      contentType: input.contentType,
+      sizeBytes: input.sizeBytes,
+      sha256: input.sha256,
+    });
+    this.evidence.push(row);
+    return Promise.resolve(row);
+  }
 }
 
-export function makeDisputeService(): { service: DisputeService; repo: FakeDisputeRepo } {
+export class FakeStorage implements StoragePort {
+  readonly objects = new Map<string, Buffer>();
+  readonly deleted: string[] = [];
+  failPut = false;
+  failDelete = false;
+
+  putPrivate(params: PutPrivateParams): Promise<PutPrivateResult> {
+    if (this.failPut) return Promise.reject(new Error("STORAGE_DOWN"));
+    this.objects.set(params.key, params.buffer);
+    return Promise.resolve({ key: params.key, sha256: sha256Hex(params.buffer) });
+  }
+
+  getSignedUrl(): Promise<GetSignedUrlResult> {
+    return Promise.resolve({ url: "https://fake.storage.local/object", expiresAt: NOW });
+  }
+
+  delete(params: { readonly key: string }): Promise<void> {
+    this.deleted.push(params.key);
+    if (this.failDelete) return Promise.reject(new Error("DELETE_DOWN"));
+    this.objects.delete(params.key);
+    return Promise.resolve();
+  }
+}
+
+export class FakePrisma {
+  withTenant<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return fn({} as Prisma.TransactionClient);
+  }
+}
+
+export class FakeSecurity {
+  events: SecurityEventInput[] = [];
+  record(input: SecurityEventInput): Promise<void> {
+    this.events.push(input);
+    return Promise.resolve();
+  }
+}
+
+export function makeDisputeService(): {
+  service: DisputeService;
+  repo: FakeDisputeRepo;
+  storage: FakeStorage;
+  prisma: FakePrisma;
+  security: FakeSecurity;
+} {
   const repo = new FakeDisputeRepo();
-  return { service: new DisputeService(repo), repo };
+  const storage = new FakeStorage();
+  const prisma = new FakePrisma();
+  const security = new FakeSecurity();
+  return {
+    service: new DisputeService(
+      repo,
+      prisma as unknown as PrismaService,
+      storage,
+      security as unknown as SecurityEventService,
+    ),
+    repo,
+    storage,
+    prisma,
+    security,
+  };
 }

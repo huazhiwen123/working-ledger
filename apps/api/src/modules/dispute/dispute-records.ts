@@ -33,6 +33,59 @@ export interface OpenDisputeInput {
 
 export type OpenDisputeTxInput = Omit<OpenDisputeInput, "escalateAt"> & { escalateAt?: Date };
 
+export interface EvidenceRecord {
+  id: string;
+  tenantId: string;
+  disputeId: string;
+  uploadedBy: string;
+  objectKey: string;
+  contentType: string;
+  sizeBytes: number;
+  sha256: string;
+  createdAt: string;
+}
+
+/** 对外证据视图：绝不暴露 object_key / 原文件名。 */
+export interface EvidenceView {
+  evidenceId: string;
+  contentType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export function toEvidenceRecord(row: {
+  id: string;
+  tenant_id: string;
+  dispute_id: string;
+  uploaded_by: string;
+  object_key: string;
+  content_type: string;
+  size_bytes: number;
+  sha256: string;
+  created_at: Date;
+}): EvidenceRecord {
+  return {
+    id: row.id,
+    tenantId: row.tenant_id,
+    disputeId: row.dispute_id,
+    uploadedBy: row.uploaded_by,
+    objectKey: row.object_key,
+    contentType: row.content_type,
+    sizeBytes: row.size_bytes,
+    sha256: row.sha256.trim(),
+    createdAt: row.created_at.toISOString(),
+  };
+}
+
+export function toEvidenceView(record: EvidenceRecord): EvidenceView {
+  return {
+    evidenceId: record.id,
+    contentType: record.contentType,
+    sizeBytes: record.sizeBytes,
+    createdAt: record.createdAt,
+  };
+}
+
 /** Prisma 行 → 领域记录（null 时间统一 ISO 字符串或 null）。 */
 export function toDisputeRecord(row: {
   id: string;
