@@ -14,7 +14,7 @@
 | P7 | 审计哈希链 | W9 | `audit.interceptor.ts`、`03-triggers.sql` | 篡改一条 → 校验失败 |
 | P8 | 幂等回调 | W8 | `billing/callback.controller.ts` | 重放 3 次只产生 1 条账单 |
 | P9 | Excel 导入解析 | W3 | `timesheet/import/*` | 3 份真实样本导入成功 |
-| P10 | 原生小程序页面 | W5 | `mini/src/pages/*` | 微信开发者工具导入 `apps/mini`（原生小程序，无构建命令） |
+| P10 | 原生小程序页面 | W5 | `mini/src/pages/*`、`platform/*`、`utils/*` | 微信开发者工具导入 `apps/mini` 或 compose 联调（原生小程序，无构建命令） |
 | P11 | 工作台表格组件 | W10 | `web/src/components/DiffTable.vue` | 200×12 滚动无卡顿 |
 | P12 | SDK 生成与前端接入 | W4 | `gen-sdk.mjs`、`sdk/src/*` | `npm run sdk:gen` 后 typecheck |
 | P13 | 测试与越权用例 | 全程 | `test/**` | `npm run test` |
