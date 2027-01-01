@@ -117,6 +117,7 @@ model supplier {
   reconRuns  recon_run[]
   reconDiffs recon_diff[]
   members    member[]
+  disputes   dispute[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, credit_code])
@@ -297,6 +298,7 @@ model recon_diff {
   run      recon_run @relation(fields: [tenant_id, run_id], references: [tenant_id, id], onDelete: Cascade)
   supplier supplier  @relation(fields: [tenant_id, supplier_id], references: [tenant_id, id], onDelete: Restrict)
   worker   worker    @relation(fields: [tenant_id, worker_id], references: [tenant_id, id], onDelete: Restrict)
+  dispute  dispute?
 
   @@unique([tenant_id, id])
   @@index([tenant_id, status])
@@ -304,19 +306,50 @@ model recon_diff {
   @@index([tenant_id, supplier_id, period, status])
 }
 
-/// 争议单与证据、超期升级时间戳
+/// 争议单与证据、超期升级时间戳（W6：一 diff 一单；evidence_refs 兼容，事实源为 dispute_evidence）
 model dispute {
   id            String        @id @default(uuid()) @db.Uuid
   tenant_id     String        @db.Uuid
   diff_id       String        @db.Uuid
+  supplier_id   String        @db.Uuid
   status        DisputeStatus @default(OPEN)
   evidence_refs String[]
+  opened_by     String?       @db.Uuid
+  reason        String?       @db.VarChar(500)
   escalate_at   DateTime?
+  escalated_at  DateTime?
+  closed_by     String?       @db.Uuid
+  closed_at     DateTime?
+  close_remark  String?       @db.VarChar(500)
   created_at    DateTime      @default(now())
   updated_at    DateTime      @updatedAt
 
+  diff     recon_diff         @relation(fields: [tenant_id, diff_id], references: [tenant_id, id], onDelete: Restrict)
+  supplier supplier           @relation(fields: [tenant_id, supplier_id], references: [tenant_id, id], onDelete: Restrict)
+  evidence dispute_evidence[]
+
   @@unique([tenant_id, id])
+  @@unique([tenant_id, diff_id], map: "ux_dispute_tenant_diff")
   @@index([tenant_id, status, escalate_at])
+  @@index([tenant_id, supplier_id, status])
+}
+
+/// 争议证据元数据（W6 D3：私有存储键仅服务端可见，不存原文件名/OCR 文本）
+model dispute_evidence {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenant_id    String   @db.Uuid
+  dispute_id   String   @db.Uuid
+  uploaded_by  String   @db.Uuid
+  object_key   String   @db.VarChar(512)
+  content_type String   @db.VarChar(64)
+  size_bytes   Int
+  sha256       String   @db.Char(64)
+  created_at   DateTime @default(now())
+
+  dispute dispute @relation(fields: [tenant_id, dispute_id], references: [tenant_id, id], onDelete: Restrict)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, dispute_id, created_at])
 }
 
 /// 订阅与账期；(tenant_id, period) 唯一；主动支付 + 手动续费

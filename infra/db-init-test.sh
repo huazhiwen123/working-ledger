@@ -20,3 +20,5 @@ $PSQL -f infra/pg/init/04-auth.sql
 $PSQL -f infra/pg/init/05-security.sql
 # L6 会话持久化函数（session_bind / session_state / session_revoke）
 $PSQL -f infra/pg/init/06-session.sql
+# W6 超期升级跨租户扫描函数（dispute_due_tenants，owner=postgres 的 SECURITY DEFINER）
+$PSQL -f infra/pg/init/07-dispute-sweep.sql
