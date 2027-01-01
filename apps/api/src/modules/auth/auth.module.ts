@@ -4,6 +4,7 @@ import { WECHAT_PORT } from "../../adapters/pay/pay.port.js";
 import { createWechatPort } from "../../adapters/wechat/wechat.factory.js";
 import { PrismaService } from "../../common/prisma.service.js";
 import { InMemorySessionStore, DbSessionStore, SESSION_STORE, type SessionStore } from "../../common/session-store.js";
+import { TenantModule } from "../tenant/tenant.module.js";
 import { AuthController } from "./auth.controller.js";
 import { AuthService } from "./auth.service.js";
 import {
@@ -14,6 +15,7 @@ import {
 } from "./auth.repository.js";
 
 @Module({
+  imports: [TenantModule],
   controllers: [AuthController],
   providers: [
     AuthService,

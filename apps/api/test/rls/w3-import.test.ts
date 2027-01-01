@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RoleCode } from "@wl/shared";
 import { buildXlsx, CLEAN_ROWS } from "../unit/w3-import-fixtures.js";
-import { assertRealPostgres, db, makeTenant, startServer, ticketFor, type TestServer } from "./helpers.js";
+import { assertRealPostgres, boundSupplierTicket, db, makeTenant, startServer, ticketFor, type TestServer } from "./helpers.js";
 
 const PERIOD = "2026-01";
 const ALT_ROWS: ReadonlyArray<ReadonlyArray<string | number | null>> = [
@@ -86,7 +86,11 @@ async function makeSupplier(tenantId: string): Promise<string> {
 async function setup(roles: RoleCode[] = [RoleCode.FACTORY_ADMIN]): Promise<Ctx> {
   const tenantId = await makeTenant("导入工厂");
   const supplierId = await makeSupplier(tenantId);
-  return { tenantId, supplierId, token: ticketFor(tenantId, roles) };
+  // W5 §4.1：supplier 会话走绑定 member（自助接口取绑定值），工厂票据仍直发
+  const token = roles.includes(RoleCode.SUPPLIER)
+    ? await boundSupplierTicket(tenantId, supplierId)
+    : ticketFor(tenantId, roles);
+  return { tenantId, supplierId, token };
 }
 
 function submit(ctx: Ctx, buffer: Buffer, name = "clean.xlsx", over: Record<string, string> = {}): Promise<Reply> {

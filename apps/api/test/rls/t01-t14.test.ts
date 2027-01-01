@@ -116,9 +116,10 @@ describe("T-06—T-10 角色权限边界", () => {
   });
 
   it("T-09/T-10 平台运营无工单跨租户读与超阈值导出 → 403", () => {
-    // W9 工单与导出审批上线后替换为 HTTP 断言
+    // W9 工单与导出审批上线后替换为 HTTP 断言；
+    // factory_admin 自 W5 D2 起持 admin.read（供应商绑定接口专用），operator 仍无
     expectDenied(() => {
-      assertPerm([PermCode.ADMIN_READ], ROLE_PERMS[RoleCode.FACTORY_ADMIN]);
+      assertPerm([PermCode.ADMIN_READ], ROLE_PERMS[RoleCode.OPERATOR]);
     });
   });
 

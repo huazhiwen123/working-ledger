@@ -11,6 +11,7 @@ import { issueTicket } from "../../common/session-ticket.js";
 import { currentContext } from "../../common/tenant-context.js";
 import { AUTH_ERRORS } from "./errors.js";
 import { AUTH_REPOSITORY, type AuthRepository, type IdentityRecord } from "./auth.repository.js";
+import { BindingService } from "../tenant/binding.service.js";
 import type { CreateSessionDto, SessionResponseDto, WechatLoginDto } from "./dto/session.dto.js";
 
 export const SESSION_TTL_SECONDS = 8 * 3600;
@@ -21,6 +22,8 @@ export class AuthService {
     @Inject(AUTH_REPOSITORY) private readonly repo: AuthRepository,
     @Optional() @Inject(SESSION_STORE) private readonly sessions: SessionStore = new InMemorySessionStore(),
     @Optional() @Inject(WECHAT_PORT) private readonly wechat: WechatPort = new WxPayFake(),
+    // W5：me 的 supplierBinding 查询（TenantModule 提供；单测直构时缺省为 null）。
+    @Optional() @Inject(BindingService) private readonly binding: BindingService | null = null,
   ) {}
 
   /**
@@ -56,6 +59,12 @@ export class AuthService {
       perms: c.roleCodes,
       requestId: c.requestId,
     };
+  }
+
+  /** me 扩展（W5）：附加会话供应商绑定（supplier 角色）；无绑定/非 supplier 为 null。 */
+  async supplierBinding(): Promise<{ supplierId: string; supplierName: string } | null> {
+    if (!this.binding) return null;
+    return this.binding.bindingOfSession();
   }
 
   private async resolveOpenId(code: string): Promise<string> {

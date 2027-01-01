@@ -15,15 +15,15 @@ import { RULE_META, isRuleCode, mergeRuleConfig, resolveRuleConfigs, ruleMeta } 
 import { assertReconSize, isRecord, toDiffRow, toRuleView } from "./recon-mappers.js";
 import type { RuleCode } from "./recon-types.js";
 import type {
-  ReconDiffExportQueryDto,
   ReconDiffList,
-  ReconDiffQueryDto,
   ReconRuleList,
   ReconRulePatchDto,
   ReconRuleView,
   ReconRunCreateDto,
   ReconRunSummary,
   ReconSummary,
+  ResolvedReconDiffExportQuery,
+  ResolvedReconDiffQuery,
 } from "./dto/recon.dto.js";
 
 export { MAX_RECON_ROWS } from "./recon-mappers.js";
@@ -99,7 +99,7 @@ export class ReconService {
   }
 
   /** 差异清单：runId 缺省取该 (supplier, period) 最新 SUCCEEDED run；runId 与 supplier/period 不一致按 404。 */
-  async listDiffs(query: ReconDiffQueryDto): Promise<ReconDiffList> {
+  async listDiffs(query: ResolvedReconDiffQuery): Promise<ReconDiffList> {
     const { tenantId } = currentContext();
     const run = await this.resolveRun(query, tenantId);
     const { total, items } = await this.repo.listDiffs({
@@ -148,7 +148,7 @@ export class ReconService {
   }
 
   /** CSV 导出（D7/D10）：过滤同 diffs，忽略分页；>5,000 行 422 EXPORT_TOO_LARGE；写 EXPORT:* 审计（失败即导出失败）。 */
-  async exportCsv(query: ReconDiffExportQueryDto): Promise<ReconCsvExport> {
+  async exportCsv(query: ResolvedReconDiffExportQuery): Promise<ReconCsvExport> {
     const { tenantId } = currentContext();
     const run = await this.resolveRun(query, tenantId);
     const filter = { tenantId, runId: run.id, status: query.status, ruleCode: query.ruleCode };
@@ -178,10 +178,14 @@ export class ReconService {
   }
 
   /** PDF 报告（§8.2/D10）：同源汇总 + 差异明细前 200 行 + 每页水印；写 EXPORT:* 审计（失败即导出失败）。 */
-  async reportPdf(runId: string): Promise<ReconPdfExport> {
+  async reportPdf(runId: string, scopedSupplierId?: string): Promise<ReconPdfExport> {
     const { tenantId, userId } = currentContext();
     const run = await this.repo.findRunById(runId, tenantId);
     if (run === null) throw new AppError("RESOURCE_NOT_FOUND", 404);
+    // W5 §4.1：supplier 会话只能取自己绑定供应商的 run（不一致按 404，不外泄存在性）。
+    if (scopedSupplierId !== undefined && run.supplierId !== scopedSupplierId) {
+      throw new AppError("RESOURCE_NOT_FOUND", 404);
+    }
     const { items } = await this.repo.listDiffs({
       tenantId,
       runId: run.id,
@@ -249,7 +253,7 @@ export class ReconService {
   }
 
   private async resolveRun(
-    query: Pick<ReconDiffQueryDto, "supplierId" | "period" | "runId">,
+    query: Pick<ResolvedReconDiffQuery, "supplierId" | "period" | "runId">,
     tenantId: string,
   ): Promise<ReconRunRecord> {
     if (query.runId !== undefined) {

@@ -2,6 +2,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query, Res, StreamableFile } from "@nestjs/common";
 import { ok, PermCode } from "@wl/shared";
 import { Perm } from "../../common/rbac.guard.js";
+import { BindingService } from "../tenant/binding.service.js";
 import { ReconService } from "./recon.service.js";
 import {
   ReconDiffExportQueryDto,
@@ -34,7 +35,10 @@ function sendAttachment(res: HeaderWriter, file: DownloadFile, contentType: stri
 
 @Controller("v1/recon")
 export class ReconController {
-  constructor(@Inject(ReconService) private readonly service: ReconService) {}
+  constructor(
+    @Inject(ReconService) private readonly service: ReconService,
+    @Inject(BindingService) private readonly scopes: BindingService,
+  ) {}
 
   @Post("runs")
   @HttpCode(200)
@@ -52,26 +56,29 @@ export class ReconController {
   @Get("runs/:runId/report.pdf")
   @Perm(PermCode.RECON_EXPORT)
   async reportPdf(@Param() param: unknown, @Res({ passthrough: true }) res: HeaderWriter) {
-    return sendAttachment(res, await this.service.reportPdf(ReconRunIdDto.parse(param).runId), PDF_MIME);
+    const runId = ReconRunIdDto.parse(param).runId;
+    return sendAttachment(res, await this.service.reportPdf(runId, await this.scopes.resolveSupplierId(undefined)), PDF_MIME);
   }
 
   @Get("diffs")
   @Perm(PermCode.RECON_READ)
   async listDiffs(@Query() query: unknown) {
-    return ok(await this.service.listDiffs(ReconDiffQueryDto.parse(query)));
+    const q = ReconDiffQueryDto.parse(query);
+    return ok(await this.service.listDiffs({ ...q, supplierId: await this.scopes.requireSupplierId(q.supplierId) }));
   }
 
   @Get("diffs/export")
   @Perm(PermCode.RECON_EXPORT)
   async exportDiffs(@Query() query: unknown, @Res({ passthrough: true }) res: HeaderWriter) {
-    return sendAttachment(res, await this.service.exportCsv(ReconDiffExportQueryDto.parse(query)), CSV_MIME);
+    const q = ReconDiffExportQueryDto.parse(query);
+    return sendAttachment(res, await this.service.exportCsv({ ...q, supplierId: await this.scopes.requireSupplierId(q.supplierId) }), CSV_MIME);
   }
 
   @Get("summary")
   @Perm(PermCode.RECON_READ)
   async getSummary(@Query() query: unknown) {
     const q = ReconSummaryQueryDto.parse(query);
-    return ok(await this.service.getSummary(q.supplierId, q.period));
+    return ok(await this.service.getSummary(await this.scopes.requireSupplierId(q.supplierId), q.period));
   }
 
   @Get("rules")

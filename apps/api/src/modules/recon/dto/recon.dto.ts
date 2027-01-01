@@ -24,9 +24,9 @@ export type ReconRunCreateDto = z.infer<typeof ReconRunCreateDto>;
 export const ReconRunIdDto = z.object({ runId: z.uuid() });
 export type ReconRunIdDto = z.infer<typeof ReconRunIdDto>;
 
-/** GET /v1/recon/diffs（query 一律字符串，分页数字用 coerce） */
+/** GET /v1/recon/diffs（query 一律字符串，分页数字用 coerce）；supplierId 对 supplier 会话可省略（W5 §4.1 取绑定值） */
 export const ReconDiffQueryDto = z.object({
-  supplierId: z.uuid(),
+  supplierId: z.uuid().optional(),
   period: ReconPeriodDto,
   runId: z.uuid().optional(),
   status: ReconDiffStatusDto.optional(),
@@ -38,14 +38,14 @@ export type ReconDiffQueryDto = z.infer<typeof ReconDiffQueryDto>;
 
 /** GET /v1/recon/summary */
 export const ReconSummaryQueryDto = z.object({
-  supplierId: z.uuid(),
+  supplierId: z.uuid().optional(),
   period: ReconPeriodDto,
 });
 export type ReconSummaryQueryDto = z.infer<typeof ReconSummaryQueryDto>;
 
 /** GET /v1/recon/diffs/export —— 同 diffs 过滤条件，忽略分页（全量 ≤5,000 行） */
 export const ReconDiffExportQueryDto = z.object({
-  supplierId: z.uuid(),
+  supplierId: z.uuid().optional(),
   period: ReconPeriodDto,
   runId: z.uuid().optional(),
   status: ReconDiffStatusDto.optional(),
@@ -133,3 +133,8 @@ export interface ReconRuleView {
 export interface ReconRuleList {
   rules: ReconRuleView[];
 }
+
+
+/** 服务层入参：控制器经 BindingService.resolveSupplierId（W5 §4.1 会话绑定收紧）解析后 supplierId 必有。 */
+export type ResolvedReconDiffQuery = Omit<ReconDiffQueryDto, "supplierId"> & { supplierId: string };
+export type ResolvedReconDiffExportQuery = Omit<ReconDiffExportQueryDto, "supplierId"> & { supplierId: string };

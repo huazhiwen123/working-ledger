@@ -89,6 +89,22 @@ export function ticketFor(tenantId: string, roles: RoleCode[] = [RoleCode.FACTOR
   );
 }
 
+/** W5：建带供应商绑定的 member（role=supplier）并签发其会话票据；supplier 自助接口以绑定值为准。 */
+export async function boundSupplierTicket(tenantId: string, supplierId: string): Promise<string> {
+  const userId = randomUUID();
+  const id = randomUUID();
+  await db().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
+    await tx.$queryRaw`INSERT INTO member (id, tenant_id, user_id, phone_masked, openid, role_codes, status, supplier_id)
+      VALUES (${id}::uuid, ${tenantId}::uuid, ${userId}::uuid, ${`139****${id.slice(0, 8)}`}, NULL,
+              string_to_array('supplier', ','), 'ACTIVE', ${supplierId}::uuid)`;
+  });
+  return issueTicket(
+    { tenantId, userId, roles: [RoleCode.SUPPLIER], sessionId: randomUUID() },
+    loadConfig(process.env).JWT_SECRET,
+  );
+}
+
 export function withTenantCtx<T>(tenantId: string, fn: () => Promise<T>, roles: RoleCode[] = [RoleCode.FACTORY_ADMIN]): Promise<T> {
   const c: RequestContext = {
     tenantId,

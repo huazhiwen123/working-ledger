@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RoleCode } from "@wl/shared";
-import { api, assertRealPostgres, db, startServer, ticketFor, type TestServer } from "./helpers.js";
+import { api, assertRealPostgres, boundSupplierTicket, db, startServer, ticketFor, type TestServer } from "./helpers.js";
 import {
   asRecord, auditRows, chainOk, diffRowsOf, listOf, PERIOD, postRun, runsOf,
   seedBasic, setupRecon, sqlSums, tenantTx, type Ctx,
@@ -229,13 +229,26 @@ describe("W4 RLS 与权限（真实 PG）", () => {
       expect(res.json["code"]).toBe("PERM_DENIED");
     }
 
-    const supplier = ticketFor(ctx.tenantId, [RoleCode.SUPPLIER]);
+    // W5 §4.1 收紧：supplier 会话一律取绑定值；未绑定 403；传入他人 supplierId 被忽略。
+    const supplier = await boundSupplierTicket(ctx.tenantId, ctx.supplierId);
     expect((await api(base(), query(ctx), { token: supplier })).status).toBe(200);
     expect((await api(base(), "/v1/recon/rules", { token: supplier })).status).toBe(200);
     expect((await api(base(), "/v1/recon/runs", { method: "POST", token: supplier, body: { supplierId: ctx.supplierId, period: PERIOD } })).status).toBe(403);
     expect((await api(base(), `/v1/recon/diffs/export?supplierId=${ctx.supplierId}&period=${PERIOD}`, { token: supplier })).status).toBe(403);
     expect((await api(base(), "/v1/recon/rules/R-01", { method: "PATCH", token: supplier, body: { enabled: false } })).status).toBe(403);
     expect(await runsOf(ctx)).toHaveLength(1);
+
+    const other = randomUUID();
+    const scoped = await api(base(), `/v1/recon/diffs?supplierId=${other}&period=${PERIOD}`, { token: supplier });
+    const normal = await api(base(), query(ctx), { token: supplier });
+    expect(scoped.status).toBe(200);
+    expect(asRecord(scoped.json["data"])).toMatchObject({ total: asRecord(normal.json["data"])["total"] });
+
+    const unbound = ticketFor(ctx.tenantId, [RoleCode.SUPPLIER]);
+    const denied = await api(base(), query(ctx), { token: unbound });
+    expect(denied.status).toBe(403);
+    expect(denied.json["code"]).toBe("PERM_DENIED");
+    expect(asRecord(denied.json["detail"])).toMatchObject({ reason: "SUPPLIER_NOT_BOUND" });
   });
 });
 

@@ -34,7 +34,7 @@ export class AuthController {
   }
 
   @Get("me")
-  me() {
-    return ok(this.service.me());
+  async me() {
+    return ok({ ...this.service.me(), supplierBinding: await this.service.supplierBinding() });
   }
 }

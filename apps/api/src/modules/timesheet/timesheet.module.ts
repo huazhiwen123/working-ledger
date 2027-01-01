@@ -2,6 +2,7 @@
 import { Module } from "@nestjs/common";
 import { PrismaService } from "../../common/prisma.service.js";
 import { SecurityEventService } from "../../common/security-event.js";
+import { TenantModule } from "../tenant/tenant.module.js";
 import { TimesheetController } from "./timesheet.controller.js";
 import { TimesheetService } from "./timesheet.service.js";
 import { TimesheetRepository } from "./timesheet.repository.js";
@@ -10,6 +11,7 @@ import { ImportService } from "./import/import.service.js";
 import { ImportRepository } from "./import/import.repository.js";
 
 @Module({
+  imports: [TenantModule],
   controllers: [TimesheetController, ImportController],
   providers: [
     TimesheetService,

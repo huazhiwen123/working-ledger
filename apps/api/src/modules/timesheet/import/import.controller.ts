@@ -15,6 +15,7 @@ import {
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ok, PermCode } from "@wl/shared";
 import { Perm } from "../../../common/rbac.guard.js";
+import { BindingService } from "../../tenant/binding.service.js";
 import { ImportService } from "./import.service.js";
 import { ImportBatchIdDto, ImportPreviewFormDto, ImportSubmitFormDto } from "./dto/import.dto.js";
 import { MAX_XLSX_BYTES, type UploadedXlsx } from "./xlsx-reader.js";
@@ -25,14 +26,18 @@ const UPLOAD_OPTIONS = { limits: { fileSize: MAX_XLSX_BYTES, files: 1 } };
 
 @Controller("v1/timesheet/imports")
 export class ImportController {
-  constructor(@Inject(ImportService) private readonly service: ImportService) {}
+  constructor(
+    @Inject(ImportService) private readonly service: ImportService,
+    @Inject(BindingService) private readonly scopes: BindingService,
+  ) {}
 
   @Post("preview")
   @HttpCode(200)
   @Perm(PermCode.TIMESHEET_IMPORT)
   @UseInterceptors(FileInterceptor("file", UPLOAD_OPTIONS))
   async preview(@UploadedFile() file: UploadedXlsx | undefined, @Body() body: unknown) {
-    return ok(await this.service.preview(file, ImportPreviewFormDto.parse(body)));
+    const form = ImportPreviewFormDto.parse(body);
+    return ok(await this.service.preview(file, { ...form, supplierId: await this.scopes.requireSupplierId(form.supplierId) }));
   }
 
   @Post()
@@ -40,7 +45,8 @@ export class ImportController {
   @Perm(PermCode.TIMESHEET_IMPORT)
   @UseInterceptors(FileInterceptor("file", UPLOAD_OPTIONS))
   async submit(@UploadedFile() file: UploadedXlsx | undefined, @Body() body: unknown) {
-    return this.service.import(file, ImportSubmitFormDto.parse(body));
+    const form = ImportSubmitFormDto.parse(body);
+    return this.service.import(file, { ...form, supplierId: await this.scopes.requireSupplierId(form.supplierId) });
   }
 
   @Get("template")

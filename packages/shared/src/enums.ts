@@ -61,6 +61,7 @@ export const ROLE_PERMS: Readonly<Record<string, readonly PermCode[]>> = {
     PermCode.TIMESHEET_READ, PermCode.TIMESHEET_WRITE, PermCode.TIMESHEET_IMPORT,
     PermCode.BILLING_READ, PermCode.BILLING_WRITE,
     PermCode.RECON_READ, PermCode.RECON_RUN, PermCode.RECON_EXPORT,
+    PermCode.ADMIN_READ,
   ],
   [RoleCode.OPERATOR]: [
     PermCode.TIMESHEET_READ, PermCode.TIMESHEET_WRITE, PermCode.TIMESHEET_IMPORT, PermCode.BILLING_READ,
