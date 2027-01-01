@@ -1,0 +1,68 @@
+/* apps/mini/src/pages/workbench/index.wxss */
+.page {
+  padding: 48rpx 32rpx;
+}
+.header {
+  margin-bottom: 40rpx;
+}
+.title {
+  font-size: 44rpx;
+  font-weight: 600;
+}
+.supplier {
+  margin-top: 12rpx;
+  font-size: 30rpx;
+  color: #555555;
+}
+.empty-card {
+  padding: 48rpx 32rpx;
+  border: 1rpx solid #e5e5e5;
+  border-radius: 16rpx;
+  background: #fafafa;
+}
+.empty-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: #b9770e;
+}
+.empty-hint {
+  margin-top: 16rpx;
+  font-size: 26rpx;
+  color: #666666;
+  line-height: 1.6;
+}
+.cards {
+  display: flex;
+  flex-direction: column;
+}
+.card {
+  margin-bottom: 24rpx;
+  padding: 36rpx 32rpx;
+  border-radius: 16rpx;
+  background: #f5f7fa;
+  border: 1rpx solid #e5e5e5;
+}
+.card-title {
+  font-size: 34rpx;
+  font-weight: 600;
+}
+.card-desc {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  color: #666666;
+}
+.message {
+  margin-top: 24rpx;
+  font-size: 26rpx;
+  color: #c0392b;
+}
+.footer {
+  margin-top: 48rpx;
+}
+.ghost-btn {
+  margin-top: 20rpx;
+  width: 100%;
+  background: #ffffff;
+  color: #333333;
+  border: 1rpx solid #cccccc;
+}

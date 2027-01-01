@@ -1,9 +1,8 @@
-// apps/mini/src/platform/request.js —— 小程序请求封装（W2 骨架）
-// 统一带 Bearer 令牌与 x-csrf-token；错误只透出 code，不展示原始报文。
+// apps/mini/src/platform/request.js —— 小程序请求封装（W2 骨架，W5 接平台配置）
+// 统一带 Bearer 令牌与 x-csrf-token；resolve 服务端信封（{ok:true,data} | {ok:false,code,detail}），
+// 页面只展示受控 code / detail（见 utils/errors.js），不展示原始报文；网络失败 reject。
+const { API_BASE } = require("./config.js");
 const { getToken, getCsrfToken } = require("./session.js");
-
-/** 同域部署经 nginx 反代到 api；本地联调可在构建时替换。 */
-const API_BASE = "";
 
 function request(path, options) {
   const opts = options || {};

@@ -1,0 +1,50 @@
+<!-- apps/mini/src/pages/diffs/detail.wxml —— 差异详情与响应操作 -->
+<view class="page">
+  <view wx:if="{{!item}}" class="empty">{{message}}</view>
+
+  <block wx:else>
+    <view class="card">
+      <view class="row-top">
+        <view class="rule">{{item.ruleName}} <text class="rule-code">{{item.ruleCode}}</text></view>
+        <view class="status status-{{item.status}}">{{item.statusLabel}}</view>
+      </view>
+      <view class="line"><text class="k">账期</text><text class="v">{{item.period}}</text></view>
+      <view class="line"><text class="k">工人</text><text class="v">{{item.workerMasked}}（证件尾号 {{item.idLast4}}）</text></view>
+      <view class="line"><text class="k">工作日期</text><text class="v">{{item.workDate}}</text></view>
+      <view class="line"><text class="k">申报工时</text><text class="v">{{item.declaredHoursText}} 小时</text></view>
+      <view class="line"><text class="k">考勤工时</text><text class="v">{{item.attendanceHoursText}} 小时</text></view>
+      <view class="line"><text class="k">申报金额</text><text class="v">{{item.declaredAmountText}}</text></view>
+      <view class="line"><text class="k">金额差异</text><text class="v strong">{{item.deltaText}}</text></view>
+    </view>
+
+    <view wx:if="{{item.historyResponded}}" class="notice">历史比对中同一问题已响应过；本次为重新比对结果，需重新确认。</view>
+
+    <view wx:if="{{!item.isOpen}}" class="result-card">
+      <view class="result-title">当前状态：{{item.statusLabel}}</view>
+      <view wx:if="{{item.respondedAtText}}" class="result-line">响应时间：{{item.respondedAtText}}</view>
+      <view wx:if="{{item.respondRemark}}" class="result-line">响应备注：{{item.respondRemark}}</view>
+    </view>
+
+    <view wx:if="{{item.isOpen && !stale}}" class="action-box">
+      <view class="label">争议理由（发起争议必填，确认可不填）</view>
+      <textarea
+        class="textarea"
+        value="{{remark}}"
+        maxlength="500"
+        placeholder="请填写对差异的异议说明（最多 500 字）"
+        bindinput="onRemarkInput"
+      />
+      <view class="counter">{{remarkLength}}/500</view>
+      <view class="actions">
+        <button class="confirm-btn" loading="{{submitting}}" disabled="{{submitting}}" bindtap="onAccept">确认无误</button>
+        <button class="dispute-btn" loading="{{submitting}}" disabled="{{submitting}}" bindtap="onDispute">发起争议</button>
+      </view>
+    </view>
+
+    <view wx:if="{{stale}}" class="notice">该差异状态已变更，请返回清单刷新最新状态。</view>
+    <view wx:if="{{resultText}}" class="success">{{resultText}}</view>
+    <view wx:if="{{message}}" class="message">{{message}}</view>
+
+    <button class="ghost-btn" bindtap="onBackList">返回差异清单</button>
+  </block>
+</view>

@@ -1,0 +1,153 @@
+/* apps/mini/src/pages/diffs/detail.wxss */
+.page {
+  padding: 32rpx;
+}
+.card {
+  padding: 28rpx;
+  border: 1rpx solid #e5e5e5;
+  border-radius: 16rpx;
+  background: #ffffff;
+}
+.row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20rpx;
+}
+.rule {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+.rule-code {
+  margin-left: 8rpx;
+  font-size: 24rpx;
+  color: #888888;
+  font-weight: 400;
+}
+.status {
+  font-size: 24rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 20rpx;
+}
+.status-OPEN {
+  color: #b9770e;
+  background: #fef5e7;
+}
+.status-ACCEPTED {
+  color: #1e8449;
+  background: #eafaf1;
+}
+.status-DISPUTED {
+  color: #c0392b;
+  background: #fdedec;
+}
+.status-RESOLVED {
+  color: #555555;
+  background: #eeeeee;
+}
+.line {
+  display: flex;
+  justify-content: space-between;
+  padding: 12rpx 0;
+  font-size: 28rpx;
+  border-bottom: 1rpx solid #f2f2f2;
+}
+.line:last-child {
+  border-bottom: none;
+}
+.k {
+  color: #777777;
+}
+.v {
+  color: #222222;
+}
+.v.strong {
+  font-weight: 600;
+}
+.notice {
+  margin-top: 20rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 12rpx;
+  background: #fef5e7;
+  color: #b9770e;
+  font-size: 26rpx;
+  line-height: 1.6;
+}
+.result-card {
+  margin-top: 24rpx;
+  padding: 24rpx;
+  border-radius: 12rpx;
+  background: #f5f7fa;
+}
+.result-title {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+.result-line {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  color: #555555;
+  word-break: break-all;
+}
+.action-box {
+  margin-top: 28rpx;
+}
+.label {
+  margin-bottom: 12rpx;
+  font-size: 28rpx;
+  color: #444444;
+}
+.textarea {
+  width: 100%;
+  min-height: 180rpx;
+  padding: 16rpx;
+  box-sizing: border-box;
+  border: 1rpx solid #d9d9d9;
+  border-radius: 12rpx;
+  font-size: 28rpx;
+}
+.counter {
+  margin-top: 8rpx;
+  text-align: right;
+  font-size: 24rpx;
+  color: #999999;
+}
+.actions {
+  display: flex;
+  margin-top: 24rpx;
+}
+.confirm-btn,
+.dispute-btn {
+  flex: 1;
+  margin: 0 8rpx;
+  color: #ffffff;
+}
+.confirm-btn {
+  background: #1e8449;
+}
+.dispute-btn {
+  background: #c0392b;
+}
+.ghost-btn {
+  margin-top: 32rpx;
+  width: 100%;
+  background: #ffffff;
+  color: #333333;
+  border: 1rpx solid #cccccc;
+}
+.success {
+  margin-top: 24rpx;
+  font-size: 28rpx;
+  color: #1e8449;
+}
+.message {
+  margin-top: 24rpx;
+  font-size: 28rpx;
+  color: #c0392b;
+}
+.empty {
+  padding: 64rpx 0;
+  text-align: center;
+  font-size: 28rpx;
+  color: #888888;
+}

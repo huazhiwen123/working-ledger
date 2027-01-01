@@ -1,0 +1,30 @@
+<!-- apps/mini/src/pages/workbench/index.wxml —— 供应商工作台 -->
+<view class="page">
+  <view class="header">
+    <view class="title">供应商工作台</view>
+    <view wx:if="{{bound}}" class="supplier">{{supplierName}}</view>
+  </view>
+
+  <view wx:if="{{!loading && isSupplier && !bound}}" class="empty-card">
+    <view class="empty-title">未绑定供应商</view>
+    <view class="empty-hint">请联系工厂管理员在后台将你的微信绑定到供应商后重试</view>
+  </view>
+
+  <view wx:if="{{bound}}" class="cards">
+    <view class="card" bindtap="onGoEntry">
+      <view class="card-title">申报工时</view>
+      <view class="card-desc">逐日录入工人姓名、工时与单价</view>
+    </view>
+    <view class="card" bindtap="onGoDiffs">
+      <view class="card-title">差异清单</view>
+      <view class="card-desc">查看比对差异并确认或发起争议</view>
+    </view>
+  </view>
+
+  <view wx:if="{{message}}" class="message">{{message}}</view>
+
+  <view class="footer">
+    <button wx:if="{{isSupplier}}" class="ghost-btn" loading="{{loading}}" disabled="{{loading}}" bindtap="loadAccount">刷新</button>
+    <button class="ghost-btn" bindtap="onLogout">退出登录</button>
+  </view>
+</view>

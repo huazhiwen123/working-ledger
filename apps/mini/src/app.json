@@ -1,5 +1,12 @@
 {
-  "pages": ["pages/login/index", "pages/index/index"],
+  "pages": [
+    "pages/login/index",
+    "pages/index/index",
+    "pages/workbench/index",
+    "pages/entry/new",
+    "pages/diffs/index",
+    "pages/diffs/detail"
+  ],
   "window": {
     "navigationBarTitleText": "真工明账",
     "navigationBarTextStyle": "black",

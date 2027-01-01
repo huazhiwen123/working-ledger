@@ -1,0 +1,42 @@
+<!-- apps/mini/src/pages/entry/new.wxml —— 逐日申报表单 -->
+<view class="page">
+  <view class="field">
+    <view class="label">工人姓名</view>
+    <input class="input" value="{{name}}" maxlength="30" placeholder="与身份证一致" bindinput="onNameInput" />
+  </view>
+
+  <view class="field">
+    <view class="label">身份证后四位（选填）</view>
+    <input class="input" type="text" value="{{idLast4}}" maxlength="4" placeholder="未建档工人请填写" bindinput="onIdLast4Input" />
+  </view>
+
+  <view class="field">
+    <view class="label">工作日期</view>
+    <picker mode="date" value="{{workDate}}" bindchange="onDateChange">
+      <view class="picker">{{workDate}}</view>
+    </picker>
+  </view>
+
+  <view class="field">
+    <view class="label">工时（小时，0.5 步长）</view>
+    <picker mode="selector" range="{{hoursOptions}}" value="{{hoursIndex}}" bindchange="onHoursChange">
+      <view class="picker">{{hoursText}} 小时</view>
+    </picker>
+  </view>
+
+  <view class="field">
+    <view class="label">单价（元/小时）</view>
+    <input class="input" type="digit" value="{{rateYuan}}" maxlength="9" placeholder="如 25 或 25.50" bindinput="onRateInput" />
+  </view>
+
+  <view class="hint">同一工人同一日期只允许一条申报；账期按工作日期所在月份归属。</view>
+
+  <button class="primary-btn" loading="{{submitting}}" disabled="{{submitting}}" bindtap="onSubmit">提交申报</button>
+
+  <view wx:if="{{successText}}" class="success">{{successText}}</view>
+  <view wx:if="{{duplicateText}}" class="warning">{{duplicateText}}</view>
+  <view wx:if="{{message}}" class="message">{{message}}</view>
+
+  <button wx:if="{{successText}}" class="ghost-btn" bindtap="onContinue">继续申报</button>
+  <button class="ghost-btn" bindtap="onBack">返回工作台</button>
+</view>

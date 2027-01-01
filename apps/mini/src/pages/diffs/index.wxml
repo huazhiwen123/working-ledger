@@ -1,0 +1,56 @@
+<!-- apps/mini/src/pages/diffs/index.wxml —— 差异清单与批量确认 -->
+<view class="page">
+  <view class="toolbar">
+    <picker mode="date" fields="month" value="{{period}}" bindchange="onPeriodChange">
+      <view class="period">账期 {{period}} ▾</view>
+    </picker>
+    <view class="summary">共 {{total}} 条</view>
+  </view>
+
+  <view class="tabs">
+    <view
+      wx:for="{{statusTabs}}"
+      wx:key="value"
+      class="tab {{index === statusIndex ? 'active' : ''}}"
+      data-index="{{index}}"
+      bindtap="onStatusTap"
+    >{{item.label}}</view>
+  </view>
+
+  <view wx:if="{{openCount > 0}}" class="batch-bar">
+    <view class="select-all" bindtap="onSelectAllOpen">{{allOpenSelected ? '取消全选' : '选择本页待响应'}}</view>
+    <button
+      class="batch-btn"
+      size="mini"
+      loading="{{batchLoading}}"
+      disabled="{{selectedCount === 0 || batchLoading}}"
+      bindtap="onBatchAccept"
+    >批量确认({{selectedCount}})</button>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
+  <view wx:if="{{ready && !loading && items.length === 0}}" class="empty">{{errorText || '暂无差异记录'}}</view>
+
+  <view wx:for="{{items}}" wx:key="diffId" class="diff-card">
+    <view
+      class="check {{item.selected ? 'checked' : ''}} {{item.isOpen ? '' : 'disabled'}}"
+      data-id="{{item.diffId}}"
+      data-open="{{item.isOpen}}"
+      catchtap="onToggleSelect"
+    >{{item.selected ? '✓' : ''}}</view>
+    <view class="diff-body" data-index="{{index}}" bindtap="onOpenDetail">
+      <view class="diff-top">
+        <view class="rule">{{item.ruleName}} <text class="rule-code">{{item.ruleCode}}</text></view>
+        <view class="status status-{{item.status}}">{{item.statusLabel}}</view>
+      </view>
+      <view class="diff-mid">{{item.workerMasked}} · {{item.workDate}} · 差异 {{item.deltaText}}</view>
+      <view class="diff-bottom">
+        <text>申报 {{item.declaredHoursText}}h / 考勤 {{item.attendanceHoursText}}h</text>
+        <text wx:if="{{item.historyResponded}}" class="history-tag">历史已响应</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{errorText && items.length > 0}}" class="message">{{errorText}}</view>
+  <button wx:if="{{hasMore}}" class="more-btn" loading="{{loadingMore}}" disabled="{{loadingMore}}" bindtap="onLoadMore">加载更多</button>
+</view>
