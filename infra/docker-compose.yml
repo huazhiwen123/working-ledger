@@ -79,7 +79,19 @@ services:
   storage:
     # SeaweedFS（Apache 2.0，S3 兼容）；亦可整体替换为云 COS/OSS，仅改 adapters/storage/*
     image: chrislusf/seaweedfs:latest
-    command: "server -s3 -s3.port=9000 -dir=/data -ip.bind=0.0.0.0 -filer"
+    # W6 冒烟发现并补齐：① 凭据与 .env.prod 同源生成 /tmp/s3.json，强制 SigV4 鉴权（匿名读写拒绝，桶私有）；
+    # ② -s3.autoCreateBucket 让空数据卷首启首次 PUT 自动建 wl-private（此前缺桶直接 403 AccessDenied）。
+    env_file: [.env.prod]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        umask 022
+        cat > /tmp/s3.json <<EOF
+        {"identities":[{"name":"wl","credentials":[{"accessKey":"$${S3_ACCESS_KEY}","secretKey":"$${S3_SECRET_KEY}"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
+        EOF
+        chown seaweed:seaweed /tmp/s3.json && chmod 600 /tmp/s3.json
+        exec /entrypoint.sh server -s3 -s3.port=9000 -s3.config=/tmp/s3.json -s3.autoCreateBucket -dir=/data -ip.bind=0.0.0.0 -filer
     volumes: [storage_data:/data]
     expose: ["9000"]
     restart: unless-stopped
