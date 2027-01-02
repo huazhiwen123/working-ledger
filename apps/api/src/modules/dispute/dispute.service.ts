@@ -10,6 +10,7 @@ import {
   type StoragePort,
 } from "../../adapters/storage/storage.port.js";
 import { assertNoPii } from "../../common/audit.interceptor.js";
+import { DISPUTE_CONFIG, type DisputeRuntimeConfig } from "../../common/config.js";
 import { PrismaService } from "../../common/prisma.service.js";
 import { EXPORT_ACTIONS, SecurityEventService } from "../../common/security-event.js";
 import { currentContext } from "../../common/tenant-context.js";
@@ -23,7 +24,6 @@ import {
 import { assertDisputeFlow } from "./dispute-flow.js";
 import { DisputeRepository } from "./dispute.repository.js";
 import {
-  DEFAULT_DISPUTE_SLA_HOURS,
   toDisputeListItem,
   toDisputeView,
   toEvidenceView,
@@ -63,11 +63,12 @@ export class DisputeService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
     @Inject(SecurityEventService) private readonly security: SecurityEventService,
+    @Inject(DISPUTE_CONFIG) private readonly config: DisputeRuntimeConfig,
   ) {}
 
-  /** 在调用方事务内按 (tenant_id, diff_id) 幂等建单，默认 escalate_at = now + 72h。 */
+  /** 在调用方事务内按 (tenant_id, diff_id) 幂等建单；escalate_at 默认 = now + DISPUTE_SLA_HOURS。 */
   async openForDiffInTx(tx: Prisma.TransactionClient, input: OpenDisputeTxInput): Promise<DisputeRecord> {
-    const escalateAt = input.escalateAt ?? new Date(Date.now() + DEFAULT_DISPUTE_SLA_HOURS * 3_600_000);
+    const escalateAt = input.escalateAt ?? new Date(Date.now() + this.config.slaHours * 3_600_000);
     return this.repo.openForDiff(tx, { ...input, escalateAt });
   }
 

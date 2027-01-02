@@ -12,6 +12,7 @@ import {
   toEvidenceRecord,
   type DisputeListRow,
   type DisputeRecord,
+  type EscalatedDispute,
   type EvidenceRecord,
   type OpenDisputeInput,
 } from "./dispute-records.js";
@@ -146,6 +147,30 @@ export class DisputeRepository {
         where: { tenant_id: tenantId, dispute_id: disputeId, id: evidenceId },
       });
       return row === null ? null : toEvidenceRecord(row);
+    });
+  }
+
+  /** W6 超期扫描：跨租户定位有到期争议单的租户（SECURITY DEFINER 最小函数，仅返回 tenant_id）。 */
+  async dueTenants(limit: number): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<Array<{ tenant_id: string }>>`
+      SELECT tenant_id::text AS tenant_id FROM dispute_due_tenants(${limit}::int)`;
+    return rows.map((row) => row.tenant_id);
+  }
+
+  /** W6 超期升级：本租户条件更新（仅 OPEN/EVIDENCE 且 escalate_at<=now()），幂等且显式写 updated_at。 */
+  async escalateDueInTenant(tenantId: string): Promise<EscalatedDispute[]> {
+    return this.prisma.withTenant(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ id: string; diff_id: string }>>`
+        UPDATE "dispute"
+        SET status = 'ESCALATED'::"DisputeStatus",
+            escalated_at = now(),
+            updated_at = now()
+        WHERE "tenant_id" = ${tenantId}::uuid
+          AND status IN ('OPEN'::"DisputeStatus", 'EVIDENCE'::"DisputeStatus")
+          AND escalate_at IS NOT NULL
+          AND escalate_at <= now()
+        RETURNING id::text AS id, diff_id::text AS diff_id`;
+      return rows.map((row) => ({ id: row.id, diffId: row.diff_id }));
     });
   }
 

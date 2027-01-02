@@ -1,6 +1,31 @@
 // apps/api/src/common/config.ts —— 代码 3-5（配置即契约）
 import { z } from "zod";
 
+/** W6 超期升级默认值：SLA 72 小时（1—720），sweep 间隔 60 秒（0=关闭）。 */
+export const DEFAULT_DISPUTE_SLA_HOURS = 72;
+export const DEFAULT_DISPUTE_SWEEP_INTERVAL_SECONDS = 60;
+
+/** 注入令牌：W6 争议运行配置（slaHours / sweepIntervalSeconds）。 */
+export const DISPUTE_CONFIG = Symbol("DISPUTE_CONFIG");
+
+export interface DisputeRuntimeConfig {
+  readonly slaHours: number;
+  readonly sweepIntervalSeconds: number;
+}
+
+const disputeSlaHoursSchema = z.coerce.number().int().min(1).max(720).default(DEFAULT_DISPUTE_SLA_HOURS);
+const disputeSweepIntervalSchema = z.coerce
+  .number()
+  .int()
+  .min(0)
+  .max(86_400)
+  .default(DEFAULT_DISPUTE_SWEEP_INTERVAL_SECONDS);
+
+const DisputeConfigEnv = z.object({
+  DISPUTE_SLA_HOURS: disputeSlaHoursSchema,
+  DISPUTE_SWEEP_INTERVAL_SECONDS: disputeSweepIntervalSchema,
+});
+
 const Env = z.object({
   NODE_ENV: z.enum(["local", "staging", "prod"]),
   PORT: z.coerce.number().default(3000),
@@ -30,6 +55,9 @@ const Env = z.object({
   LOGIN_RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().default(20),
   // L6 登录限流存储：redis（多副本共享滑动窗口，prod 唯一允许）| memory（仅本地单测）
   RATE_LIMIT_STORE: z.enum(["redis", "memory"]).default("redis"),
+  // W6 超期升级：SLA 小时数（1—720）与 sweep 间隔秒数（0=关闭）
+  DISPUTE_SLA_HOURS: disputeSlaHoursSchema,
+  DISPUTE_SWEEP_INTERVAL_SECONDS: disputeSweepIntervalSchema,
 });
 
 export type AppConfig = z.infer<typeof Env>;
@@ -44,6 +72,19 @@ function assertProdRules(cfg: AppConfig): void {
   if (cfg.AUTH_DEV_LOGIN) throw new Error("CONFIG_INVALID: prod 环境禁止开启 AUTH_DEV_LOGIN");
   if (cfg.SESSION_STORE !== "db") throw new Error("CONFIG_INVALID: prod 环境 SESSION_STORE 必须为 db");
   if (cfg.RATE_LIMIT_STORE !== "redis") throw new Error("CONFIG_INVALID: prod 环境 RATE_LIMIT_STORE 必须为 redis");
+}
+
+/** W6 超期升级独立解析（只读两个可选字段，缺省用默认值；非法值 CONFIG_INVALID）。 */
+export function loadDisputeConfig(raw: NodeJS.ProcessEnv = process.env): DisputeRuntimeConfig {
+  const parsed = DisputeConfigEnv.safeParse(raw);
+  if (!parsed.success) {
+    const lines = parsed.error.issues.map((i) => ` - ${i.path.join(".")}: ${i.message}`);
+    throw new Error(`CONFIG_INVALID:\n${lines.join("\n")}`);
+  }
+  return {
+    slaHours: parsed.data.DISPUTE_SLA_HOURS,
+    sweepIntervalSeconds: parsed.data.DISPUTE_SWEEP_INTERVAL_SECONDS,
+  };
 }
 
 export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {

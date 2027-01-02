@@ -1,9 +1,6 @@
 // apps/api/src/modules/dispute/dispute-records.ts —— 争议单领域记录与纯映射（不含 DB 访问）
 import type { DiffStatus, DisputeStatus } from "@wl/shared";
 
-/** W6 步骤 2 默认 SLA（步骤 5 由 DISPUTE_SLA_HOURS 配置覆盖，1—720）。 */
-export const DEFAULT_DISPUTE_SLA_HOURS = 72;
-
 export interface DisputeRecord {
   id: string;
   tenantId: string;
@@ -32,6 +29,12 @@ export interface OpenDisputeInput {
 }
 
 export type OpenDisputeTxInput = Omit<OpenDisputeInput, "escalateAt"> & { escalateAt?: Date };
+
+/** 超期升级结果行（仅需 id/diffId 驱动审计与响应计数）。 */
+export interface EscalatedDispute {
+  id: string;
+  diffId: string;
+}
 
 export interface EvidenceRecord {
   id: string;

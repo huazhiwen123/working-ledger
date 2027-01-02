@@ -18,9 +18,16 @@ export const EXPORT_ACTIONS = {
   DISPUTE_EVIDENCE_URL: "EXPORT:DisputeController.evidenceUrl",
 } as const;
 
+/** 系统任务留痕（无 HTTP 发起人，actor 为系统常量，request_id="SYSTEM:*"）。 */
+export const SYSTEM_ACTIONS = {
+  /** W6 D4：超期 sweep 将争议单由 OPEN/EVIDENCE 升为 ESCALATED。 */
+  DISPUTE_ESCALATE: "SYSTEM:DisputeSweep.escalate",
+} as const;
+
 export type AuditAction =
   | (typeof SECURITY_ACTIONS)[keyof typeof SECURITY_ACTIONS]
-  | (typeof EXPORT_ACTIONS)[keyof typeof EXPORT_ACTIONS];
+  | (typeof EXPORT_ACTIONS)[keyof typeof EXPORT_ACTIONS]
+  | (typeof SYSTEM_ACTIONS)[keyof typeof SYSTEM_ACTIONS];
 
 export interface SecurityEventInput {
   action: AuditAction;

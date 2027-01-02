@@ -9,7 +9,9 @@ import type {
   StoragePort,
 } from "../../src/adapters/storage/storage.port.js";
 import type { PrismaService } from "../../src/common/prisma.service.js";
+import type { DisputeRuntimeConfig } from "../../src/common/config.js";
 import type { SecurityEventInput, SecurityEventService } from "../../src/common/security-event.js";
+import { tryContext } from "../../src/common/tenant-context.js";
 import { DisputeService } from "../../src/modules/dispute/dispute.service.js";
 import {
   DisputeRepository,
@@ -20,9 +22,12 @@ import type {
   DisputeDiffSummary,
   DisputeListRow,
   DisputeRecord,
+  EscalatedDispute,
   EvidenceRecord,
   OpenDisputeInput,
 } from "../../src/modules/dispute/dispute-records.js";
+
+export const DEFAULT_TEST_DISPUTE_CONFIG: DisputeRuntimeConfig = { slaHours: 72, sweepIntervalSeconds: 0 };
 
 export const NOW = new Date("2027-01-01T10:00:00.000Z");
 export const TENANT_ID = "11111111-1111-4111-8111-111111111111";
@@ -93,6 +98,11 @@ export class FakeDisputeRepo extends DisputeRepository {
   listRows: DisputeListRow[] = [];
   listTotal: number | null = null;
   visibleDetail: DisputeListRow | null = null;
+  dueTenantsList: string[] = [];
+  dueTenantLimits: number[] = [];
+  pendingEscalations = new Map<string, EscalatedDispute[]>();
+  escalateCalls: string[] = [];
+  failEscalateTenants = new Set<string>();
 
   constructor() {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
@@ -139,6 +149,19 @@ export class FakeDisputeRepo extends DisputeRepository {
   findEvidence(_tenantId: string, disputeId: string, evidenceId: string): Promise<EvidenceRecord | null> {
     const row = this.evidence.find((e) => e.disputeId === disputeId && e.id === evidenceId);
     return Promise.resolve(row ?? null);
+  }
+
+  dueTenants(limit: number): Promise<string[]> {
+    this.dueTenantLimits.push(limit);
+    return Promise.resolve([...this.dueTenantsList]);
+  }
+
+  escalateDueInTenant(tenantId: string): Promise<EscalatedDispute[]> {
+    this.escalateCalls.push(tenantId);
+    if (this.failEscalateTenants.has(tenantId)) return Promise.reject(new Error("ESCALATE_FAILED"));
+    const rows = this.pendingEscalations.get(tenantId) ?? [];
+    this.pendingEscalations.set(tenantId, []);
+    return Promise.resolve(rows);
   }
 
   appendEvidenceInTx(_tx: Prisma.TransactionClient, input: AppendEvidenceInput): Promise<EvidenceRecord> {
@@ -196,15 +219,20 @@ export class FakePrisma {
 
 export class FakeSecurity {
   events: SecurityEventInput[] = [];
+  contexts: Array<{ tenantId?: string; userId?: string; requestId?: string }> = [];
   fail = false;
   record(input: SecurityEventInput): Promise<void> {
     if (this.fail) return Promise.reject(new Error("AUDIT_DOWN"));
     this.events.push(input);
+    const c = tryContext();
+    this.contexts.push(c ? { tenantId: c.tenantId, userId: c.userId, requestId: c.requestId } : {});
     return Promise.resolve();
   }
 }
 
-export function makeDisputeService(): {
+export function makeDisputeService(
+  config: DisputeRuntimeConfig = DEFAULT_TEST_DISPUTE_CONFIG,
+): {
   service: DisputeService;
   repo: FakeDisputeRepo;
   storage: FakeStorage;
@@ -221,6 +249,7 @@ export function makeDisputeService(): {
       prisma as unknown as PrismaService,
       storage,
       security as unknown as SecurityEventService,
+      config,
     ),
     repo,
     storage,
