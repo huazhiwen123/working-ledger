@@ -1,5 +1,5 @@
 // apps/api/src/modules/dispute/dispute-records.ts —— 争议单领域记录与纯映射（不含 DB 访问）
-import type { DisputeStatus } from "@wl/shared";
+import type { DiffStatus, DisputeStatus } from "@wl/shared";
 
 /** W6 步骤 2 默认 SLA（步骤 5 由 DISPUTE_SLA_HOURS 配置覆盖，1—720）。 */
 export const DEFAULT_DISPUTE_SLA_HOURS = 72;
@@ -121,4 +121,83 @@ export function toDisputeRecord(row: {
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
+}
+
+/** 争议内嵌的 diff 摘要（W6 §4.6：ruleCode / amountDeltaCents / workDate / diffStatus）。 */
+export interface DisputeDiffSummary {
+  diffId: string;
+  ruleCode: string;
+  amountDeltaCents: number;
+  workDate: string;
+  diffStatus: DiffStatus;
+}
+
+/** 对外争议主体视图：不含 evidenceRefs（存储 key）与任何内部字段。 */
+export interface DisputeView {
+  disputeId: string;
+  diffId: string;
+  supplierId: string;
+  status: DisputeStatus;
+  reason: string | null;
+  openedBy: string | null;
+  escalateAt: string | null;
+  escalatedAt: string | null;
+  closedBy: string | null;
+  closedAt: string | null;
+  closeRemark: string | null;
+  evidenceCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DisputeListItem extends DisputeView {
+  diff: DisputeDiffSummary;
+}
+
+/** Repository 列表/详情行：争议记录 + diff 摘要 + 证据条数。 */
+export interface DisputeListRow {
+  record: DisputeRecord;
+  diff: DisputeDiffSummary;
+  evidenceCount: number;
+}
+
+export interface DisputeDiffSummaryRow {
+  id: string;
+  rule_code: string;
+  amount_delta_cents: bigint;
+  work_date: Date;
+  status: DiffStatus;
+}
+
+export function toDisputeView(record: DisputeRecord, evidenceCount: number): DisputeView {
+  return {
+    disputeId: record.id,
+    diffId: record.diffId,
+    supplierId: record.supplierId,
+    status: record.status,
+    reason: record.reason,
+    openedBy: record.openedBy,
+    escalateAt: record.escalateAt,
+    escalatedAt: record.escalatedAt,
+    closedBy: record.closedBy,
+    closedAt: record.closedAt,
+    closeRemark: record.closeRemark,
+    evidenceCount,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+  };
+}
+
+export function toDisputeDiffSummary(row: DisputeDiffSummaryRow): DisputeDiffSummary {
+  return {
+    diffId: row.id,
+    ruleCode: row.rule_code,
+    amountDeltaCents: Number(row.amount_delta_cents),
+    workDate: row.work_date.toISOString().slice(0, 10),
+    diffStatus: row.status,
+  };
+}
+
+export function toDisputeListItem(row: DisputeListRow): DisputeListItem {
+  return { ...toDisputeView(row.record, row.evidenceCount), diff: row.diff };
 }

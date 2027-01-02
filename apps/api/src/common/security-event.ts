@@ -10,10 +10,12 @@ export const SECURITY_ACTIONS = {
   CROSS_TENANT_WRITE: "CROSS_TENANT_WRITE",
 } as const;
 
-/** 导出留痕（D10）：action="EXPORT:ReconController.<method>"，resource_id=exportId，payload 只放查询条件摘要。 */
+/** 导出/下载签名留痕（D7/D10）：action="EXPORT:<Controller>.<method>"，resource_id=exportId，payload 只放查询条件摘要。 */
 export const EXPORT_ACTIONS = {
   RECON_DIFFS_CSV: "EXPORT:ReconController.exportDiffs",
   RECON_REPORT_PDF: "EXPORT:ReconController.reportPdf",
+  /** W6 D7：证据签名 URL 签发（payload 仅 disputeId/evidenceId，不含 key/文件名）。 */
+  DISPUTE_EVIDENCE_URL: "EXPORT:DisputeController.evidenceUrl",
 } as const;
 
 export type AuditAction =

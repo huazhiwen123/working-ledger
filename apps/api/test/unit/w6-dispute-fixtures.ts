@@ -2,6 +2,7 @@
 import type { Prisma } from "@prisma/client";
 import { sha256Hex } from "../../src/adapters/_shared/crypto.js";
 import type {
+  GetSignedUrlParams,
   GetSignedUrlResult,
   PutPrivateParams,
   PutPrivateResult,
@@ -10,8 +11,18 @@ import type {
 import type { PrismaService } from "../../src/common/prisma.service.js";
 import type { SecurityEventInput, SecurityEventService } from "../../src/common/security-event.js";
 import { DisputeService } from "../../src/modules/dispute/dispute.service.js";
-import { DisputeRepository, type AppendEvidenceInput } from "../../src/modules/dispute/dispute.repository.js";
-import type { DisputeRecord, EvidenceRecord, OpenDisputeInput } from "../../src/modules/dispute/dispute-records.js";
+import {
+  DisputeRepository,
+  type AppendEvidenceInput,
+  type ListDisputesInput,
+} from "../../src/modules/dispute/dispute.repository.js";
+import type {
+  DisputeDiffSummary,
+  DisputeListRow,
+  DisputeRecord,
+  EvidenceRecord,
+  OpenDisputeInput,
+} from "../../src/modules/dispute/dispute-records.js";
 
 export const NOW = new Date("2027-01-01T10:00:00.000Z");
 export const TENANT_ID = "11111111-1111-4111-8111-111111111111";
@@ -56,6 +67,21 @@ export function evidenceRecord(over: Partial<EvidenceRecord> = {}): EvidenceReco
   };
 }
 
+export function diffSummary(over: Partial<DisputeDiffSummary> = {}): DisputeDiffSummary {
+  return {
+    diffId: DIFF_ID,
+    ruleCode: "R-01",
+    amountDeltaCents: -1000,
+    workDate: "2026-03-02",
+    diffStatus: "DISPUTED",
+    ...over,
+  };
+}
+
+export function listRow(over: Partial<DisputeListRow> = {}): DisputeListRow {
+  return { record: disputeRecord(), diff: diffSummary(), evidenceCount: 0, ...over };
+}
+
 export class FakeDisputeRepo extends DisputeRepository {
   inputs: OpenDisputeInput[] = [];
   conflict = false;
@@ -63,6 +89,10 @@ export class FakeDisputeRepo extends DisputeRepository {
   evidence: EvidenceRecord[] = [];
   appendFail: string | null = null;
   appendInputs: AppendEvidenceInput[] = [];
+  listInputs: ListDisputesInput[] = [];
+  listRows: DisputeListRow[] = [];
+  listTotal: number | null = null;
+  visibleDetail: DisputeListRow | null = null;
 
   constructor() {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
@@ -84,12 +114,30 @@ export class FakeDisputeRepo extends DisputeRepository {
     return Promise.resolve(this.visible);
   }
 
+  listDisputes(input: ListDisputesInput): Promise<{ total: number; items: DisputeListRow[] }> {
+    this.listInputs.push(input);
+    return Promise.resolve({ total: this.listTotal ?? this.listRows.length, items: this.listRows });
+  }
+
+  findVisible(): Promise<DisputeListRow | null> {
+    return Promise.resolve(this.visibleDetail);
+  }
+
+  listEvidence(): Promise<EvidenceRecord[]> {
+    return Promise.resolve([...this.evidence]);
+  }
+
   countEvidence(): Promise<number> {
     return Promise.resolve(this.evidence.length);
   }
 
   findEvidenceBySha(_tenantId: string, disputeId: string, sha256: string): Promise<EvidenceRecord | null> {
     const row = this.evidence.find((e) => e.disputeId === disputeId && e.sha256 === sha256);
+    return Promise.resolve(row ?? null);
+  }
+
+  findEvidence(_tenantId: string, disputeId: string, evidenceId: string): Promise<EvidenceRecord | null> {
+    const row = this.evidence.find((e) => e.disputeId === disputeId && e.id === evidenceId);
     return Promise.resolve(row ?? null);
   }
 
@@ -110,8 +158,10 @@ export class FakeDisputeRepo extends DisputeRepository {
 export class FakeStorage implements StoragePort {
   readonly objects = new Map<string, Buffer>();
   readonly deleted: string[] = [];
+  readonly signedRequests: GetSignedUrlParams[] = [];
   failPut = false;
   failDelete = false;
+  failSign = false;
 
   putPrivate(params: PutPrivateParams): Promise<PutPrivateResult> {
     if (this.failPut) return Promise.reject(new Error("STORAGE_DOWN"));
@@ -119,8 +169,15 @@ export class FakeStorage implements StoragePort {
     return Promise.resolve({ key: params.key, sha256: sha256Hex(params.buffer) });
   }
 
-  getSignedUrl(): Promise<GetSignedUrlResult> {
-    return Promise.resolve({ url: "https://fake.storage.local/object", expiresAt: NOW });
+  getSignedUrl(params: GetSignedUrlParams): Promise<GetSignedUrlResult> {
+    this.signedRequests.push(params);
+    if (this.failSign) return Promise.reject(new Error("STORAGE_DOWN"));
+    const ttl = params.ttlSeconds ?? 600;
+    const expiresAt = new Date(NOW.getTime() + ttl * 1000);
+    return Promise.resolve({
+      url: `https://fake.storage.local/${params.key}?exp=${String(expiresAt.getTime())}`,
+      expiresAt,
+    });
   }
 
   delete(params: { readonly key: string }): Promise<void> {
@@ -139,7 +196,9 @@ export class FakePrisma {
 
 export class FakeSecurity {
   events: SecurityEventInput[] = [];
+  fail = false;
   record(input: SecurityEventInput): Promise<void> {
+    if (this.fail) return Promise.reject(new Error("AUDIT_DOWN"));
     this.events.push(input);
     return Promise.resolve();
   }

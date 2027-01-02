@@ -1,12 +1,17 @@
 // apps/api/src/modules/dispute/dispute.service.ts —— 跨模块唯一入口（AGENTS 0-6：只暴露 service 方法）
-// 建单由 recon-respond 在同事务中调用；举证由本服务编排校验/对象存储/事务落库。
+// 建单由 recon-respond 在同事务中调用；举证由本服务编排校验/对象存储/事务落库；查询与签名 URL 只读并留痕。
+import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { AppError, DisputeStatus } from "@wl/shared";
 import type { Prisma } from "@prisma/client";
-import { STORAGE_PORT, type StoragePort } from "../../adapters/storage/storage.port.js";
+import {
+  DEFAULT_SIGNED_URL_TTL_SECONDS,
+  STORAGE_PORT,
+  type StoragePort,
+} from "../../adapters/storage/storage.port.js";
 import { assertNoPii } from "../../common/audit.interceptor.js";
 import { PrismaService } from "../../common/prisma.service.js";
-import { SecurityEventService } from "../../common/security-event.js";
+import { EXPORT_ACTIONS, SecurityEventService } from "../../common/security-event.js";
 import { currentContext } from "../../common/tenant-context.js";
 import {
   evidenceObjectKey,
@@ -19,12 +24,20 @@ import { assertDisputeFlow } from "./dispute-flow.js";
 import { DisputeRepository } from "./dispute.repository.js";
 import {
   DEFAULT_DISPUTE_SLA_HOURS,
+  toDisputeListItem,
+  toDisputeView,
   toEvidenceView,
   type DisputeRecord,
   type EvidenceRecord,
   type OpenDisputeTxInput,
 } from "./dispute-records.js";
-import type { UploadEvidenceResult } from "./dto/dispute.dto.js";
+import type {
+  DisputeDetailResult,
+  DisputeListResult,
+  EvidenceUrlResult,
+  ResolvedDisputeListQuery,
+  UploadEvidenceResult,
+} from "./dto/dispute.dto.js";
 
 export interface UploadEvidenceInput {
   readonly disputeId: string;
@@ -100,6 +113,41 @@ export class DisputeService {
     };
   }
 
+  /** 列表：分页 + status/period/diffId/supplierId 过滤；supplier 会话的 supplierId 由控制器绑定收紧。 */
+  async listDisputes(query: ResolvedDisputeListQuery): Promise<DisputeListResult> {
+    const { tenantId } = currentContext();
+    const { total, items } = await this.repo.listDisputes({ ...query, tenantId });
+    return { total, page: query.page, pageSize: query.pageSize, items: items.map(toDisputeListItem) };
+  }
+
+  /** 详情：争议主体 + diff 摘要 + 证据视图（无 objectKey）；他商/他租/不存在一律 404。 */
+  async getDisputeDetail(disputeId: string, supplierId?: string): Promise<DisputeDetailResult> {
+    const { tenantId } = currentContext();
+    const row = await this.repo.findVisible(tenantId, disputeId, supplierId);
+    if (row === null) throw new AppError("RESOURCE_NOT_FOUND", 404);
+    const evidence = await this.repo.listEvidence(tenantId, disputeId);
+    return {
+      dispute: toDisputeView(row.record, row.evidenceCount),
+      diff: row.diff,
+      evidence: evidence.map(toEvidenceView),
+    };
+  }
+
+  /** 证据签名 URL：TTL 600s；每次签发写 EXPORT:* 审计（payload 仅 disputeId/evidenceId，fail-closed）。 */
+  async issueEvidenceUrl(disputeId: string, evidenceId: string, supplierId?: string): Promise<EvidenceUrlResult> {
+    const { tenantId } = currentContext();
+    const row = await this.repo.findVisible(tenantId, disputeId, supplierId);
+    if (row === null) throw new AppError("RESOURCE_NOT_FOUND", 404);
+    const evidence = await this.repo.findEvidence(tenantId, disputeId, evidenceId);
+    if (evidence === null) throw new AppError("RESOURCE_NOT_FOUND", 404);
+    const signed = await this.storage.getSignedUrl({
+      key: evidence.objectKey,
+      ttlSeconds: DEFAULT_SIGNED_URL_TTL_SECONDS,
+    });
+    await this.recordExport(randomUUID(), { disputeId, evidenceId });
+    return { url: signed.url, expiresAt: signed.expiresAt.toISOString() };
+  }
+
   private async persistEvidence(input: PersistEvidenceInput): Promise<EvidenceRecord> {
     const { tenantId, userId, dispute, key, buffer, valid } = input;
     await this.storage.putPrivate({ key, buffer, contentType: valid.contentType });
@@ -130,6 +178,16 @@ export class DisputeService {
       }
       throw err;
     }
+  }
+
+  /** 签名 URL 签发留痕（D7）：resource_id=exportId；写入失败直接抛出（fail-closed，不留无痕 URL）。 */
+  private async recordExport(exportId: string, payload: { disputeId: string; evidenceId: string }): Promise<void> {
+    await this.security.record({
+      action: EXPORT_ACTIONS.DISPUTE_EVIDENCE_URL,
+      resourceType: "DisputeController",
+      resourceId: exportId,
+      payload,
+    });
   }
 
   private async recordCrossTenantWrite(disputeId: string, userId: string): Promise<void> {

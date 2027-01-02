@@ -1,10 +1,36 @@
-// apps/api/src/modules/dispute/dto/dispute.dto.ts —— W6 证据上传契约（Zod，接口唯一事实源）
+// apps/api/src/modules/dispute/dto/dispute.dto.ts —— W6 证据上传/查询/签名 URL 契约（Zod，接口唯一事实源）
 import { z } from "zod";
 import type { DisputeStatus } from "@wl/shared";
-import type { EvidenceView } from "../dispute-records.js";
+import type {
+  DisputeDiffSummary,
+  DisputeListItem,
+  DisputeView,
+  EvidenceView,
+} from "../dispute-records.js";
 
 export const DisputeIdParamDto = z.object({ disputeId: z.uuid() });
 export type DisputeIdParamDto = z.infer<typeof DisputeIdParamDto>;
+
+const DISPUTE_STATUSES = ["OPEN", "EVIDENCE", "ESCALATED", "CLOSED"] as const;
+const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** GET /v1/disputes（query 一律字符串，分页数字用 coerce）；supplierId 对 supplier 会话取绑定值。 */
+export const DisputeListQueryDto = z.object({
+  status: z.enum(DISPUTE_STATUSES).optional(),
+  period: z.string().trim().regex(PERIOD_PATTERN, "账期格式须为 YYYY-MM").optional(),
+  diffId: z.uuid().optional(),
+  supplierId: z.uuid().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(200).default(50),
+});
+export type DisputeListQueryDto = z.infer<typeof DisputeListQueryDto>;
+
+/** GET /v1/disputes/:disputeId/evidence/:evidenceId/url */
+export const DisputeEvidenceUrlParamDto = z.object({ disputeId: z.uuid(), evidenceId: z.uuid() });
+export type DisputeEvidenceUrlParamDto = z.infer<typeof DisputeEvidenceUrlParamDto>;
+
+/** 服务层入参：控制器经 BindingService.resolveSupplierId 收紧（supplier 必有绑定值，工厂角色可空）。 */
+export type ResolvedDisputeListQuery = Omit<DisputeListQueryDto, "supplierId"> & { supplierId?: string | undefined };
 
 /** multipart 文本字段：remark 可选，≤200 字；PII 原文由 assertNoPii 拦截。 */
 export const EvidenceUploadFormDto = z.object({
@@ -24,4 +50,25 @@ export interface UploadEvidenceResult {
   status: DisputeStatus;
   evidence: EvidenceView;
   evidenceCount: number;
+}
+
+/** GET /v1/disputes 分页信封（沿用 W4 分页字段：total/page/pageSize/items）。 */
+export interface DisputeListResult {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: DisputeListItem[];
+}
+
+/** GET /v1/disputes/:disputeId：争议主体 + diff 摘要 + 证据视图（无 objectKey）。 */
+export interface DisputeDetailResult {
+  dispute: DisputeView;
+  diff: DisputeDiffSummary;
+  evidence: EvidenceView[];
+}
+
+/** GET …/evidence/:evidenceId/url：≤600s 私有签名 URL。 */
+export interface EvidenceUrlResult {
+  url: string;
+  expiresAt: string;
 }

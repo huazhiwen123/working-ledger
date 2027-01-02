@@ -1,13 +1,16 @@
-// apps/api/src/modules/dispute/dispute.repository.ts —— 争议单与证据写入（仅本模块 import）
+// apps/api/src/modules/dispute/dispute.repository.ts —— 争议单与证据读写（仅本模块 import）
 // 建单在调用方已开启的事务句柄上操作，保证与 recon_diff 响应更新同事务；
 // 用 ON CONFLICT DO NOTHING RETURNING + 回读实现一 diff 一单幂等（PG 事务内不会因冲突中止）。
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { Prisma, type dispute } from "@prisma/client";
+import type { DisputeStatus } from "@wl/shared";
 import { PrismaService } from "../../common/prisma.service.js";
 import {
+  toDisputeDiffSummary,
   toDisputeRecord,
   toEvidenceRecord,
+  type DisputeListRow,
   type DisputeRecord,
   type EvidenceRecord,
   type OpenDisputeInput,
@@ -21,6 +24,36 @@ export interface AppendEvidenceInput {
   readonly contentType: string;
   readonly sizeBytes: number;
   readonly sha256: string;
+}
+
+export interface ListDisputesInput {
+  readonly tenantId: string;
+  readonly status?: DisputeStatus | undefined;
+  readonly supplierId?: string | undefined;
+  readonly diffId?: string | undefined;
+  readonly period?: string | undefined;
+  readonly page: number;
+  readonly pageSize: number;
+}
+
+const DISPUTE_DIFF_INCLUDE = {
+  diff: { select: { id: true, rule_code: true, amount_delta_cents: true, work_date: true, status: true } },
+  _count: { select: { evidence: true } },
+} as const;
+
+type DisputeWithDiff = Prisma.disputeGetPayload<{ include: typeof DISPUTE_DIFF_INCLUDE }>;
+
+function toListRow(row: DisputeWithDiff): DisputeListRow {
+  return { record: toDisputeRecord(row), diff: toDisputeDiffSummary(row.diff), evidenceCount: row._count.evidence };
+}
+
+function disputeWhere(input: ListDisputesInput): Prisma.disputeWhereInput {
+  const where: Prisma.disputeWhereInput = { tenant_id: input.tenantId };
+  if (input.status !== undefined) where.status = input.status;
+  if (input.supplierId !== undefined) where.supplier_id = input.supplierId;
+  if (input.diffId !== undefined) where.diff_id = input.diffId;
+  if (input.period !== undefined) where.diff = { period: input.period };
+  return where;
 }
 
 @Injectable()
@@ -51,6 +84,43 @@ export class DisputeRepository {
         where: { tenant_id: tenantId, id: disputeId, supplier_id: supplierId },
       });
       return row === null ? null : toDisputeRecord(row);
+    });
+  }
+
+  /** 列表：tenant + 可选 status/supplier/diffId/period 过滤，按创建时间倒序分页。 */
+  async listDisputes(input: ListDisputesInput): Promise<{ total: number; items: DisputeListRow[] }> {
+    const where = disputeWhere(input);
+    return this.prisma.withTenant(async (tx) => {
+      const total = await tx.dispute.count({ where });
+      const rows = await tx.dispute.findMany({
+        where,
+        include: DISPUTE_DIFF_INCLUDE,
+        orderBy: [{ created_at: "desc" }, { id: "desc" }],
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize,
+      });
+      return { total, items: rows.map(toListRow) };
+    });
+  }
+
+  /** 详情/签名 URL 可见性定位：tenant(+ 绑定 supplier) 不可见返回 null（调用方 404）。 */
+  async findVisible(tenantId: string, disputeId: string, supplierId?: string): Promise<DisputeListRow | null> {
+    const where: Prisma.disputeWhereInput = { tenant_id: tenantId, id: disputeId };
+    if (supplierId !== undefined) where.supplier_id = supplierId;
+    return this.prisma.withTenant(async (tx) => {
+      const row = await tx.dispute.findFirst({ where, include: DISPUTE_DIFF_INCLUDE });
+      return row === null ? null : toListRow(row);
+    });
+  }
+
+  /** 证据列表（时间升序；调用方仅经 toEvidenceView 输出）。 */
+  async listEvidence(tenantId: string, disputeId: string): Promise<EvidenceRecord[]> {
+    return this.prisma.withTenant(async (tx) => {
+      const rows = await tx.dispute_evidence.findMany({
+        where: { tenant_id: tenantId, dispute_id: disputeId },
+        orderBy: [{ created_at: "asc" }, { id: "asc" }],
+      });
+      return rows.map(toEvidenceRecord);
     });
   }
 
