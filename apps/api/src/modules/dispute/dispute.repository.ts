@@ -27,6 +27,19 @@ export interface AppendEvidenceInput {
   readonly sha256: string;
 }
 
+export interface CloseDisputeWrite {
+  readonly tenantId: string;
+  readonly disputeId: string;
+  readonly closedBy: string;
+  readonly closeRemark: string;
+}
+
+export interface ClosedDispute {
+  readonly diffId: string;
+  readonly closedAt: Date;
+  readonly diffResolved: boolean;
+}
+
 export interface ListDisputesInput {
   readonly tenantId: string;
   readonly status?: DisputeStatus | undefined;
@@ -172,6 +185,28 @@ export class DisputeRepository {
         RETURNING id::text AS id, diff_id::text AS diff_id`;
       return rows.map((row) => ({ id: row.id, diffId: row.diff_id }));
     });
+  }
+
+  /** 同事务关闭 + 回写 diff：仅 OPEN/EVIDENCE/ESCALATED 可关；diff 仍为 DISPUTED 才回写 RESOLVED。 */
+  async closeInTx(tx: Prisma.TransactionClient, input: CloseDisputeWrite): Promise<ClosedDispute> {
+    const rows = await tx.$queryRaw<Array<{ diff_id: string; closed_at: Date }>>`
+      UPDATE "dispute"
+      SET status = 'CLOSED'::"DisputeStatus",
+          closed_by = ${input.closedBy}::uuid,
+          closed_at = now(),
+          close_remark = ${input.closeRemark},
+          updated_at = now()
+      WHERE "tenant_id" = ${input.tenantId}::uuid
+        AND "id" = ${input.disputeId}::uuid
+        AND status IN ('OPEN'::"DisputeStatus", 'EVIDENCE'::"DisputeStatus", 'ESCALATED'::"DisputeStatus")
+      RETURNING diff_id::text AS diff_id, closed_at`;
+    const closed = rows[0];
+    if (closed === undefined) throw new Error("DISPUTE_STATUS_CONFLICT");
+    const diff = await tx.recon_diff.updateMany({
+      where: { tenant_id: input.tenantId, id: closed.diff_id, status: "DISPUTED" },
+      data: { status: "RESOLVED", resolved_by: input.closedBy, resolved_at: closed.closed_at },
+    });
+    return { diffId: closed.diff_id, closedAt: closed.closed_at, diffResolved: diff.count === 1 };
   }
 
   /** 同事务追加证据：条件更新争议状态 + evidence_refs 数组追加 + 证据行插入；任一失败整体回滚。 */

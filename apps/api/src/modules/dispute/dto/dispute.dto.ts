@@ -52,6 +52,21 @@ export interface UploadEvidenceResult {
   evidenceCount: number;
 }
 
+/** POST /v1/disputes/:disputeId/close：必填性与长度由服务层给出受控 reason（CLOSE_REMARK_REQUIRED / REMARK_TOO_LONG）。 */
+export const CloseDisputeDto = z.object({
+  closeRemark: z.string().optional(),
+});
+export type CloseDisputeDto = z.infer<typeof CloseDisputeDto>;
+
+/** 关闭结果：只做状态闭环，不返回/不修改任何金额字段。 */
+export interface CloseDisputeResult {
+  disputeId: string;
+  status: "CLOSED";
+  diffId: string;
+  diffResolved: boolean;
+  closedAt: string;
+}
+
 /** GET /v1/disputes 分页信封（沿用 W4 分页字段：total/page/pageSize/items）。 */
 export interface DisputeListResult {
   total: number;

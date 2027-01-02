@@ -24,6 +24,7 @@ import {
 import { assertDisputeFlow } from "./dispute-flow.js";
 import { DisputeRepository } from "./dispute.repository.js";
 import {
+  MAX_CLOSE_REMARK_LENGTH,
   toDisputeListItem,
   toDisputeView,
   toEvidenceView,
@@ -32,6 +33,7 @@ import {
   type OpenDisputeTxInput,
 } from "./dispute-records.js";
 import type {
+  CloseDisputeResult,
   DisputeDetailResult,
   DisputeListResult,
   EvidenceUrlResult,
@@ -45,6 +47,11 @@ export interface UploadEvidenceInput {
   readonly buffer: Buffer;
   readonly contentType: string;
   readonly remark?: string | undefined;
+}
+
+export interface CloseDisputeInput {
+  readonly disputeId: string;
+  readonly closeRemark: string | undefined;
 }
 
 interface PersistEvidenceInput {
@@ -147,6 +154,62 @@ export class DisputeService {
     });
     await this.recordExport(randomUUID(), { disputeId, evidenceId });
     return { url: signed.url, expiresAt: signed.expiresAt.toISOString() };
+  }
+
+  /** 工厂关闭争议（D5）：同事务 CLOSED + diff RESOLVED 回写；CLOSED 再关 409；不改金额。 */
+  async closeDispute(input: CloseDisputeInput): Promise<CloseDisputeResult> {
+    const closeRemark = this.normalizeCloseRemark(input.closeRemark);
+    const { tenantId, userId } = currentContext();
+    const row = await this.repo.findVisible(tenantId, input.disputeId);
+    if (row === null) {
+      await this.recordCrossTenantWrite(input.disputeId, userId);
+      throw new AppError("RESOURCE_NOT_FOUND", 404);
+    }
+    assertDisputeFlow(row.record.status, DisputeStatus.CLOSED);
+    try {
+      const closed = await this.prisma.withTenant((tx) => this.repo.closeInTx(tx, {
+        tenantId, disputeId: input.disputeId, closedBy: userId, closeRemark,
+      }));
+      return {
+        disputeId: input.disputeId,
+        status: "CLOSED",
+        diffId: closed.diffId,
+        diffResolved: closed.diffResolved,
+        closedAt: closed.closedAt.toISOString(),
+      };
+    } catch (e) {
+      if (e instanceof Error && e.message === "DISPUTE_STATUS_CONFLICT") {
+        await this.rejectCloseAfterRace(input.disputeId, userId);
+      }
+      throw e;
+    }
+  }
+
+  private normalizeCloseRemark(raw: string | undefined): string {
+    assertNoPii({ closeRemark: raw ?? "" });
+    const remark = (raw ?? "").trim();
+    if (remark === "") {
+      throw new AppError("VALIDATION_FAILED", 422, { reason: "CLOSE_REMARK_REQUIRED", message: "关闭争议须填写结案说明" });
+    }
+    if (remark.length > MAX_CLOSE_REMARK_LENGTH) {
+      throw new AppError("VALIDATION_FAILED", 422, { reason: "REMARK_TOO_LONG", message: "结案说明不得超过 500 字" });
+    }
+    return remark;
+  }
+
+  private async rejectCloseAfterRace(disputeId: string, userId: string): Promise<never> {
+    const { tenantId } = currentContext();
+    const current = await this.repo.findVisible(tenantId, disputeId);
+    if (current === null) {
+      await this.recordCrossTenantWrite(disputeId, userId);
+      throw new AppError("RESOURCE_NOT_FOUND", 404);
+    }
+    assertDisputeFlow(current.record.status, DisputeStatus.CLOSED);
+    throw new AppError("STATE_TRANSITION_ILLEGAL", 409, {
+      reason: "DISPUTE_TRANSITION_ILLEGAL",
+      from: current.record.status,
+      to: DisputeStatus.CLOSED,
+    });
   }
 
   private async persistEvidence(input: PersistEvidenceInput): Promise<EvidenceRecord> {

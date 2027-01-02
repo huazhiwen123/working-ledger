@@ -1,6 +1,9 @@
 // apps/api/src/modules/dispute/dispute-records.ts —— 争议单领域记录与纯映射（不含 DB 访问）
 import type { DiffStatus, DisputeStatus } from "@wl/shared";
 
+/** 关闭争议结案说明上限（与 dispute.close_remark VARCHAR(500) 一致）。 */
+export const MAX_CLOSE_REMARK_LENGTH = 500;
+
 export interface DisputeRecord {
   id: string;
   tenantId: string;

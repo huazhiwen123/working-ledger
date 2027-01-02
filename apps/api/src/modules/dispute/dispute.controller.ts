@@ -1,5 +1,5 @@
-// apps/api/src/modules/dispute/dispute.controller.ts —— W6 证据上传 + 争议查询 + 签名 URL（P4：控制器方法极简）
-// 权限：上传 recon.respond（仅 supplier，绑定收紧）；查询/签名 URL dispute.read（supplier 同样绑定收紧）。
+// apps/api/src/modules/dispute/dispute.controller.ts —— W6 证据上传 + 争议查询 + 签名 URL + 关闭（P4：控制器方法极简）
+// 权限：上传 recon.respond（仅 supplier，绑定收紧）；查询/签名 URL dispute.read；关闭 dispute.manage。
 import {
   Body,
   Controller,
@@ -18,6 +18,7 @@ import { Perm } from "../../common/rbac.guard.js";
 import { BindingService } from "../tenant/binding.service.js";
 import { DisputeService } from "./dispute.service.js";
 import {
+  CloseDisputeDto,
   DisputeEvidenceUrlParamDto,
   DisputeIdParamDto,
   DisputeListQueryDto,
@@ -54,6 +55,15 @@ export class DisputeController {
       buffer: file?.buffer ?? Buffer.alloc(0),
       contentType: file?.mimetype ?? "",
     }));
+  }
+
+  @Post(":disputeId/close")
+  @HttpCode(200)
+  @Perm(PermCode.DISPUTE_MANAGE)
+  async close(@Param() param: unknown, @Body() body: unknown) {
+    const { disputeId } = DisputeIdParamDto.parse(param);
+    const { closeRemark } = CloseDisputeDto.parse(body ?? {});
+    return ok(await this.service.closeDispute({ disputeId, closeRemark }));
   }
 
   @Get()

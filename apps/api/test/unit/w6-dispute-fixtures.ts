@@ -16,6 +16,8 @@ import { DisputeService } from "../../src/modules/dispute/dispute.service.js";
 import {
   DisputeRepository,
   type AppendEvidenceInput,
+  type CloseDisputeWrite,
+  type ClosedDispute,
   type ListDisputesInput,
 } from "../../src/modules/dispute/dispute.repository.js";
 import type {
@@ -103,6 +105,9 @@ export class FakeDisputeRepo extends DisputeRepository {
   pendingEscalations = new Map<string, EscalatedDispute[]>();
   escalateCalls: string[] = [];
   failEscalateTenants = new Set<string>();
+  closeInputs: CloseDisputeWrite[] = [];
+  closeFail: string | null = null;
+  closeOutcome: ClosedDispute = { diffId: DIFF_ID, closedAt: NOW, diffResolved: true };
 
   constructor() {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
@@ -162,6 +167,15 @@ export class FakeDisputeRepo extends DisputeRepository {
     const rows = this.pendingEscalations.get(tenantId) ?? [];
     this.pendingEscalations.set(tenantId, []);
     return Promise.resolve(rows);
+  }
+
+  closeInTx(_tx: Prisma.TransactionClient, input: CloseDisputeWrite): Promise<ClosedDispute> {
+    this.closeInputs.push(input);
+    if (this.closeFail === "DISPUTE_STATUS_CONFLICT") {
+      return Promise.reject(new Error("DISPUTE_STATUS_CONFLICT"));
+    }
+    if (this.closeFail !== null) return Promise.reject(new Error(this.closeFail));
+    return Promise.resolve(this.closeOutcome);
   }
 
   appendEvidenceInTx(_tx: Prisma.TransactionClient, input: AppendEvidenceInput): Promise<EvidenceRecord> {
