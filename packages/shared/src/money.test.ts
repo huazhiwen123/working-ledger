@@ -15,6 +15,27 @@ describe("Money（整数分唯一实现）", () => {
     expect(Money.parse("1.00").mulRate(6n, 1000n).cents).toBe(1n);
   });
 
+  it("mulRateCeil 向上取整（不低于语义）：W7 D4 预收 ≥50%", () => {
+    // 整除与设计稿示例：三档草案价 × 50%
+    expect(Money.fromCents(99900n).mulRateCeil(5000n, 10000n).cents).toBe(49950n);
+    expect(Money.fromCents(199900n).mulRateCeil(5000n, 10000n).cents).toBe(99950n);
+    expect(Money.fromCents(299900n).mulRateCeil(5000n, 10000n).cents).toBe(149950n);
+    // 奇数分向上取整：101 分 × 50% = 50.5 → 51（保证「不低于」）
+    expect(Money.fromCents(101n).mulRateCeil(5000n, 10000n).cents).toBe(51n);
+    expect(Money.fromCents(1n).mulRateCeil(5000n, 10000n).cents).toBe(1n);
+    expect(Money.fromCents(3n).mulRateCeil(1n, 2n).cents).toBe(2n);
+    // 100% 全额与 0 金额
+    expect(Money.fromCents(199900n).mulRateCeil(10000n, 10000n).cents).toBe(199900n);
+    expect(Money.fromCents(0n).mulRateCeil(5000n, 10000n).cents).toBe(0n);
+  });
+
+  it("mulRateCeil 明确拒绝非法入参（den≤0 / 负金额 / 负比率，统一 MONEY_MUL_RATE_CEIL_INVALID）", () => {
+    expect(() => Money.fromCents(100n).mulRateCeil(5000n, 0n)).toThrow("MONEY_MUL_RATE_CEIL_INVALID");
+    expect(() => Money.fromCents(100n).mulRateCeil(5000n, -10000n)).toThrow("MONEY_MUL_RATE_CEIL_INVALID");
+    expect(() => Money.fromCents(-100n).mulRateCeil(5000n, 10000n)).toThrow("MONEY_MUL_RATE_CEIL_INVALID");
+    expect(() => Money.fromCents(100n).mulRateCeil(-1n, 10000n)).toThrow("MONEY_MUL_RATE_CEIL_INVALID");
+  });
+
   it("allocate 分摊后合计严格守恒", () => {
     const parts = Money.fromCents(100n).allocate([1, 1, 1]);
     expect(parts.map((p) => p.cents)).toEqual([34n, 33n, 33n]);
