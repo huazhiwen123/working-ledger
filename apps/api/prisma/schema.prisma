@@ -33,6 +33,13 @@ enum PayerType {
   INDIVIDUAL
 }
 
+/// 订阅状态机（W7 D3）：PENDING → PAID（支付回调）/ CANCELLED（手动撤单）；PAID/CANCELLED 为 W7 终态
+enum SubscriptionStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
 enum DiffStatus {
   OPEN
   ACCEPTED
@@ -78,6 +85,7 @@ model tenant {
   subscriptions subscription[]
   ledgers       billing_ledger[]
   audits        audit_log[]
+  invoiceProfile invoice_profile?
 }
 
 /// 租户内成员与角色；(tenant_id, phone_masked) 唯一
@@ -360,7 +368,7 @@ model subscription {
   period         String   @db.VarChar(7)
   amount_cents   BigInt
   prepay_ratio_bp Int     // 预收比例 >= 5000 (50%)
-  status         String   @default("PENDING")
+  status         SubscriptionStatus @default(PENDING)
   paid_at        DateTime?
   expires_at     DateTime?
   created_at     DateTime @default(now())
@@ -370,6 +378,23 @@ model subscription {
   @@unique([tenant_id, id])
   @@unique([tenant_id, period])
   @@index([tenant_id, status])
+}
+
+/// 发票信息登记（W7 D7 最小化：抬头/税号/收票邮箱；一租户一档；出参一律脱敏，不返回 tax_no/email 原文）
+model invoice_profile {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenant_id  String   @db.Uuid
+  title      String   @db.VarChar(120)
+  tax_no     String   @db.VarChar(20)
+  email      String   @db.VarChar(120)
+  updated_by String   @db.Uuid
+  created_at DateTime @default(now())
+  updated_at DateTime?
+
+  tenant tenant @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id])
 }
 
 /// 净额台账（只增）：四类科目、两类付款方，触发器 assert_net_service_fee() 兜底

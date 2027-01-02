@@ -22,3 +22,5 @@ $PSQL -f infra/pg/init/05-security.sql
 $PSQL -f infra/pg/init/06-session.sql
 # W6 超期升级跨租户扫描函数（dispute_due_tenants，owner=postgres 的 SECURITY DEFINER）
 $PSQL -f infra/pg/init/07-dispute-sweep.sql
+# W7 支付回调租户解析函数（billing_tenant_for_order，owner=postgres 的 SECURITY DEFINER）
+$PSQL -f infra/pg/init/08-billing-callback.sql

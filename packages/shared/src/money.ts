@@ -56,6 +56,16 @@ export class Money {
     return new Money(q);
   }
 
+  /** 按比率向上取整（「不低于」语义）：预收 50% → mulRateCeil(5000n, 10000n)，W7 D4。
+   *  纯 BigInt：(cents*num + den - 1n) / den；奇数分向上取整，保证预收额 ≥ 名义比例。
+   *  负值明确拒绝（预收/费率口径不适用负数）：金额为负、num 为负、den ≤ 0 均抛 MONEY_MUL_RATE_CEIL_INVALID。 */
+  mulRateCeil(num: bigint, den: bigint): Money {
+    if (this.cents < 0n || num < 0n || den <= 0n) {
+      throw new Error("MONEY_MUL_RATE_CEIL_INVALID");
+    }
+    return new Money((this.cents * num + den - 1n) / den);
+  }
+
   /** 分摊到 n 份且合计不变（余数按顺序补给前几份）。weights 须为非负整数。 */
   allocate(weights: number[]): Money[] {
     const total = weights.reduce((a, b) => a + b, 0);

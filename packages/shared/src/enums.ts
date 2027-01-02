@@ -32,6 +32,18 @@ export const DisputeStatus = {
 } as const;
 export type DisputeStatus = (typeof DisputeStatus)[keyof typeof DisputeStatus];
 
+/// 三档套餐（W7 D1；价目快照存 subscription.amount_cents，见 apps/api/src/modules/billing/plans.ts）
+export const PlanCode = {
+  BASIC: "BASIC", STANDARD: "STANDARD", PRO: "PRO",
+} as const;
+export type PlanCode = (typeof PlanCode)[keyof typeof PlanCode];
+
+/// 订阅状态机（W7 D3）：PENDING → PAID（支付回调）/ CANCELLED（手动撤单）；PAID/CANCELLED 为 W7 终态
+export const SubscriptionStatus = {
+  PENDING: "PENDING", PAID: "PAID", CANCELLED: "CANCELLED",
+} as const;
+export type SubscriptionStatus = (typeof SubscriptionStatus)[keyof typeof SubscriptionStatus];
+
 export const RoleCode = {
   FACTORY_ADMIN: "factory_admin",
   OPERATOR: "operator",
