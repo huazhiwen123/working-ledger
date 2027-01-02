@@ -2,6 +2,122 @@
 .page {
   padding: 32rpx;
 }
+/* W6 争议状态卡、证据列表与上传区 */
+.dispute-card {
+  margin-top: 24rpx;
+  padding: 24rpx;
+  border-radius: 12rpx;
+  background: #f5f7fa;
+  border: 1rpx solid #e3e8ef;
+}
+.dispute-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8rpx;
+}
+.dispute-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #222222;
+}
+.dispute-status {
+  font-size: 24rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 20rpx;
+}
+.dispute-OPEN {
+  color: #b9770e;
+  background: #fef5e7;
+}
+.dispute-EVIDENCE {
+  color: #1f618d;
+  background: #e8f4fb;
+}
+.dispute-ESCALATED {
+  color: #c0392b;
+  background: #fdedec;
+}
+.dispute-CLOSED {
+  color: #555555;
+  background: #eeeeee;
+}
+.evidence-box {
+  margin-top: 24rpx;
+}
+.evidence-empty {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  color: #999999;
+}
+.evidence-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12rpx;
+  padding: 20rpx;
+  border: 1rpx solid #e5e5e5;
+  border-radius: 12rpx;
+  background: #ffffff;
+}
+.evidence-meta {
+  flex: 1;
+  min-width: 0;
+  margin-right: 16rpx;
+}
+.evidence-type {
+  font-size: 28rpx;
+  color: #222222;
+}
+.evidence-sub {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  color: #888888;
+}
+.mini-btn {
+  margin: 0;
+  font-size: 24rpx;
+  color: #1f618d;
+  background: #e8f4fb;
+}
+.upload-box {
+  margin-top: 28rpx;
+  padding: 24rpx;
+  border-radius: 12rpx;
+  border: 1rpx dashed #c9d4e0;
+  background: #fbfdff;
+}
+.pending {
+  margin-bottom: 12rpx;
+  font-size: 26rpx;
+  color: #1f618d;
+  word-break: break-all;
+}
+.ghost-btn.mini-choose {
+  margin-top: 0;
+  width: auto;
+  display: inline-block;
+  padding: 0 28rpx;
+  line-height: 2.2;
+  font-size: 26rpx;
+  background: #ffffff;
+  color: #333333;
+  border: 1rpx solid #cccccc;
+}
+.remark-input {
+  margin-top: 16rpx;
+  height: 72rpx;
+  padding: 0 16rpx;
+  border: 1rpx solid #d9d9d9;
+  border-radius: 12rpx;
+  background: #ffffff;
+  font-size: 28rpx;
+}
+.upload-btn {
+  margin-top: 20rpx;
+  color: #ffffff;
+  background: #1f618d;
+}
 .card {
   padding: 28rpx;
   border: 1rpx solid #e5e5e5;

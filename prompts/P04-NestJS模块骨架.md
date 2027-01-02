@@ -1,7 +1,7 @@
 # P04 · NestJS 模块骨架（W2 起，全程适用）
 
-- 依据：`AGENTS.md` 第 0/2/3/5/6 节；《架构规范（V2.0）》5.5 模块分层；落地范例 `docs/W3工时导入交付状态.md`（`modules/timesheet/import/*`）、`docs/W4差异比对交付状态.md`（`modules/recon/*`，含 `@Perm` 三权限码与导出审计）、`docs/W5供应商账号与差异响应交付状态.md`（`modules/tenant/binding.*` 绑定/解绑、`modules/timesheet/entry/*` 逐日申报、`modules/recon/recon-respond.*` 差异响应与批量原子回滚）；`docs/人工逐行复核清单.md`（承重墙代码人工逐行）。
-- 状态：已按本模板落地 W1（auth/timesheet）、W2（会话与租户上下文）、W3（工时导入）、W4（差异比对 + 考勤导入）、W5（账号绑定 + 逐日申报 + 差异响应）；后续周次模块照此执行。
+- 依据：`AGENTS.md` 第 0/2/3/5/6 节；《架构规范（V2.0）》5.5 模块分层；落地范例 `docs/W3工时导入交付状态.md`（`modules/timesheet/import/*`）、`docs/W4差异比对交付状态.md`（`modules/recon/*`，含 `@Perm` 三权限码与导出审计）、`docs/W5供应商账号与差异响应交付状态.md`（`modules/tenant/binding.*` 绑定/解绑、`modules/timesheet/entry/*` 逐日申报、`modules/recon/recon-respond.*` 差异响应与批量原子回滚）、`docs/W6争议状态机与证据超期升级交付状态.md`（`modules/dispute/*` 争议状态机/证据/查询与签名 URL/超期升级/关闭回写、`STORAGE_PORT` 接线、`DISPUTE_CONFIG`、系统审计与 `EXPORT` 审计、`POST /v1/admin/disputes/sweep`）；`docs/人工逐行复核清单.md`（承重墙代码人工逐行）。
+- 状态：已按本模板落地 W1（auth/timesheet）、W2（会话与租户上下文）、W3（工时导入）、W4（差异比对 + 考勤导入）、W5（账号绑定 + 逐日申报 + 差异响应）、W6（争议状态机 + 证据 + 超期升级 + 关闭回写）；后续周次模块照此执行。
 - 适用范围：每个业务模块（`modules/<x>/`）的骨架与纪律；纯函数解析层（如 Excel 导入）另见 P09。
 
 ## 【任务】

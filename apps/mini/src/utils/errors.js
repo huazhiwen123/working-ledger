@@ -26,6 +26,13 @@ const REASON_MESSAGES = {
   WORKER_AMBIGUOUS: "存在同名工人，请填写身份证后四位后再提交",
   DIFF_NOT_OPEN: "该差异已处理或已失效，请刷新后重试",
   DUPLICATE_DIFF_IDS: "所选差异重复，请刷新后重试",
+  EVIDENCE_FILE_REQUIRED: "请选择要上传的证据文件",
+  EVIDENCE_TOO_LARGE: "证据文件不能超过 5MB",
+  EVIDENCE_TYPE_INVALID: "仅支持 JPG/PNG/WebP/PDF 证据文件",
+  EVIDENCE_LIMIT_EXCEEDED: "单个争议最多上传 10 份证据",
+  REMARK_TOO_LONG: "备注或说明字数超出上限",
+  CLOSE_REMARK_REQUIRED: "关闭争议须填写结案说明",
+  DISPUTE_TRANSITION_ILLEGAL: "该争议状态已变更，请刷新后重试",
 };
 
 function isAuthError(res) {

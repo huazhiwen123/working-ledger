@@ -25,6 +25,49 @@
       <view wx:if="{{item.respondRemark}}" class="result-line">响应备注：{{item.respondRemark}}</view>
     </view>
 
+    <view wx:if="{{dispute}}" class="dispute-card">
+      <view class="dispute-head">
+        <text class="dispute-title">争议状态</text>
+        <text class="dispute-status dispute-{{dispute.status}}">{{dispute.statusLabel}}</text>
+      </view>
+      <view wx:if="{{dispute.reason}}" class="result-line">争议理由：{{dispute.reason}}</view>
+      <view wx:if="{{dispute.showSla && dispute.escalateAtText}}" class="result-line">举证截止：{{dispute.escalateAtText}}</view>
+      <view wx:if="{{dispute.escalatedAtText}}" class="result-line">超期升级：{{dispute.escalatedAtText}}</view>
+      <view class="result-line">证据数量：{{dispute.evidenceCount}} 份</view>
+      <view wx:if="{{dispute.closedAtText}}" class="result-line">关闭时间：{{dispute.closedAtText}}</view>
+      <view wx:if="{{dispute.closeRemark}}" class="result-line">结案说明：{{dispute.closeRemark}}</view>
+    </view>
+
+    <view wx:if="{{dispute}}" class="evidence-box">
+      <view class="label">证据列表</view>
+      <view wx:if="{{evidenceList.length === 0}}" class="evidence-empty">暂未上传证据</view>
+      <view wx:for="{{evidenceList}}" wx:for-item="ev" wx:key="evidenceId" class="evidence-item">
+        <view class="evidence-meta">
+          <view class="evidence-type">{{ev.typeLabel}}</view>
+          <view class="evidence-sub">{{ev.sizeText}} · {{ev.createdAtText}}</view>
+        </view>
+        <button class="mini-btn" size="mini" data-id="{{ev.evidenceId}}" loading="{{viewingId === ev.evidenceId}}" bindtap="onViewEvidence">查看证据</button>
+      </view>
+    </view>
+
+    <view wx:if="{{canUploadEvidence}}" class="upload-box">
+      <view class="label">上传证据（jpg/png/webp/pdf，不超过 5MB）</view>
+      <view wx:if="{{pendingEvidence}}" class="pending">已选：{{pendingEvidence.name}}（{{pendingEvidence.sizeText}}）</view>
+      <button class="ghost-btn mini-choose" size="mini" bindtap="onChooseEvidence">选择证据文件</button>
+      <input
+        class="remark-input"
+        value="{{evidenceRemark}}"
+        maxlength="200"
+        placeholder="证据备注（选填，最多 200 字）"
+        bindinput="onEvidenceRemarkInput"
+      />
+      <view class="counter">{{evidenceRemarkLength}}/200</view>
+      <button class="upload-btn" loading="{{uploading}}" disabled="{{uploading || !pendingEvidence}}" bindtap="onUploadEvidence">上传证据</button>
+    </view>
+
+    <view wx:if="{{disputeError}}" class="notice">{{disputeError}}</view>
+    <view wx:if="{{evidenceMessage}}" class="message">{{evidenceMessage}}</view>
+
     <view wx:if="{{item.isOpen && !stale}}" class="action-box">
       <view class="label">争议理由（发起争议必填，确认可不填）</view>
       <textarea
