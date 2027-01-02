@@ -9,13 +9,14 @@ import { PrismaService } from "./common/prisma.service.js";
 import { RbacGuard } from "./common/rbac.guard.js";
 import { HealthController } from "./health.controller.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
+import { BillingModule } from "./modules/billing/billing.module.js";
 import { DisputeModule } from "./modules/dispute/dispute.module.js";
 import { ReconModule } from "./modules/recon/recon.module.js";
 import { TimesheetModule } from "./modules/timesheet/timesheet.module.js";
 import { TenantModule } from "./modules/tenant/tenant.module.js";
 
 @Module({
-  imports: [AuthModule, TenantModule, TimesheetModule, DisputeModule, ReconModule],
+  imports: [AuthModule, TenantModule, TimesheetModule, BillingModule, DisputeModule, ReconModule],
   controllers: [HealthController],
   providers: [
     PrismaService,
